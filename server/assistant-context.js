@@ -48,6 +48,7 @@ export function createAssistantContext({
   readPreferences,
   readChapterSummarySource,
   readAssistantPageSource,
+  askImages,
   assertImageModel,
 }) {
   return async (userId, courseId, chapterId, question, model, signal) => {
@@ -70,6 +71,9 @@ export function createAssistantContext({
       })),
       chapter,
       pageImages;
+    const ask = askImages
+      ? (messages, partSignal, options) => askImages(messages, model, partSignal, options)
+      : undefined;
     if (chapterId) {
       const [chapters] = await db.execute(
         'SELECT id,title,description,source_regions_json FROM course_chapters WHERE course_id=? ORDER BY sort_order,id',
@@ -90,9 +94,17 @@ export function createAssistantContext({
               signal,
               corrections,
               () => assertImageModel?.(model),
+              { ask },
             )).sections
           : readChapterSummarySource
-            ? await readChapterSummarySource(chapter, materials, signal, corrections)
+            ? await readChapterSummarySource(
+                chapter,
+                materials,
+                signal,
+                corrections,
+                undefined,
+                ask,
+              )
             : null;
       sections =
         pageSections ??
@@ -112,17 +124,24 @@ export function createAssistantContext({
       sections = await applyChapterCorrections(db, courseId, chapterId, sections);
     }
     if (!chapterId && readAssistantPageSource) {
-      const imageMaterials = materials.filter(
-        (m) =>
-          /\.pdf$/i.test(m.stored_name || '') &&
-          !String(m.extracted_text || '').replace(/\s|\ufffd/g, ''),
+      const imageMaterials = materials.filter((m) => /\.pdf$/i.test(m.stored_name || ''));
+      const preferText = imageMaterials.some((m) =>
+        String(m.extracted_text || '').replace(/\s|\ufffd/g, ''),
       );
       if (imageMaterials.length) {
-        pageImages = await readAssistantPageSource(null, imageMaterials, signal, [], () =>
-          assertImageModel?.(model),
+        pageImages = await readAssistantPageSource(
+          null,
+          imageMaterials,
+          signal,
+          [],
+          () => assertImageModel?.(model),
+          { ask, preferText },
         );
         const ids = new Set(imageMaterials.map((m) => Number(m.id)));
-        sections = sections.filter((s) => !ids.has(Number(s.materialId)));
+        sections = [
+          ...sections.filter((s) => !ids.has(Number(s.materialId))),
+          ...pageImages.sections,
+        ];
       }
     }
     const passages = selectAssistantPassages(sections, question);
@@ -140,7 +159,7 @@ export function createAssistantContext({
         passages
           .map(
             (s, i) =>
-              `[资料${i + 1}] ${s.name}${chapter ? ' · ' + chapter.title : ''}\n${s.content}`,
+              `[资料${i + 1}] ${s.name}${chapter ? ' · ' + chapter.title : ''}${s.page ? ' · 原 PDF 第 ' + s.page + ' 页' : ''}\n${s.content}`,
           )
           .join('\n\n') +
         (pageImages?.sources.length
@@ -167,6 +186,7 @@ export function createAssistantContext({
           chapterId: chapterId || null,
           name: s.name,
           chapterTitle: chapter?.title || '',
+          ...(s.page ? { page: s.page } : {}),
           excerpt: s.content.slice(0, 550),
         })),
         ...(pageImages?.sources || []).map((s) => ({

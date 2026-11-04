@@ -61,7 +61,7 @@ export class UserAiContext {
     )
       throw Object.assign(
         new Error('当前设置的 DeepSeek V4 Pro 不支持图片输入，请在设置中选择支持图片识别的模型'),
-        { status: 400 },
+        { status: 400, code: 'AI_IMAGE_UNSUPPORTED' },
       );
   }
 }

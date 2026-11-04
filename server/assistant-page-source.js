@@ -6,7 +6,7 @@ import { runPdfTool } from './pdf-tools.mjs';
 
 const fail = (message) => Object.assign(new Error(message), { status: 422 });
 
-// Render source pages only: no OCR, transcription request, or generated replacement text.
+// Short selections go directly to the model; long selections use page-by-page text.
 export function createAssistantPageSource({
   uploadRoot,
   previewRoot,
@@ -20,10 +20,11 @@ export function createAssistantPageSource({
     });
     return Number(stdout.match(/^Pages:\s+(\d+)/m)?.[1]);
   },
+  readLongSource,
   maxPages = 32,
   maxBytes = 32 * 1024 * 1024,
 }) {
-  return async (chapter, materials, signal, corrections = [], beforeImages) => {
+  return async (chapter, materials, signal, corrections = [], beforeImages, options = {}) => {
     signal?.throwIfAborted();
     const groups = new Map();
     if (chapter) {
@@ -67,10 +68,14 @@ export function createAssistantPageSource({
       if (!Number.isSafeInteger(total) || total < 1)
         throw fail('无法读取原 PDF 页数，请检查原文件');
       count += total;
-      if (count > maxPages)
-        throw fail(
-          `本次图片资料超过 ${maxPages} 页，请新建对话选择较小的章节范围后再提问；原图不会被截断提交`,
+      if (count > maxPages && !readLongSource)
+        throw Object.assign(
+          fail(
+            `本次图片资料超过 ${maxPages} 页，请新建对话选择较小的章节范围后再提问；原图不会被截断提交`,
+          ),
+          { code: 'PAGE_IMAGE_LIMIT' },
         );
+      if (count > 300) throw fail('本次资料超过 300 页，请缩小章节或资料范围');
       plan.push({
         material,
         pages: selected
@@ -78,9 +83,25 @@ export function createAssistantPageSource({
           : Array.from({ length: total }, (_, i) => i + 1),
       });
     }
+    const readAsText = async () => {
+      const textSections = [...sections];
+      for (const entry of plan) {
+        signal?.throwIfAborted();
+        textSections.push(...(await readLongSource(entry, signal, options)));
+      }
+      return { parts: [], sources: [], sections: textSections };
+    };
+    if (count > maxPages || (options.preferText && readLongSource)) return readAsText();
     const parts = [],
       sources = [];
-    if (plan.length) await beforeImages?.();
+    if (plan.length) {
+      try {
+        await beforeImages?.();
+      } catch (error) {
+        if (readLongSource && error.code === 'AI_IMAGE_UNSUPPORTED') return readAsText();
+        throw error;
+      }
+    }
     signal?.throwIfAborted();
     let bytesTotal = 0;
     for (const { material, pages } of plan) {
@@ -91,8 +112,10 @@ export function createAssistantPageSource({
         const bytes = await readFile(filename);
         signal?.throwIfAborted();
         bytesTotal += bytes.length;
-        if (bytes.length > 12 * 1024 * 1024 || bytesTotal > maxBytes)
+        if (bytes.length > 12 * 1024 * 1024 || bytesTotal > maxBytes) {
+          if (readLongSource) return readAsText();
           throw fail('本次原页图片过大，请选择较小的章节范围后再提问；原图不会被截断提交');
+        }
         const source = {
           materialId: Number(material.id),
           name: material.original_name,
@@ -107,7 +130,10 @@ export function createAssistantPageSource({
           },
           {
             type: 'image_url',
-            image_url: { url: `data:image/png;base64,${bytes.toString('base64')}`, detail: 'high' },
+            image_url: {
+              url: `data:image/png;base64,${bytes.toString('base64')}`,
+              detail: 'high',
+            },
           },
         );
       }

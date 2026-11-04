@@ -84,7 +84,15 @@ if (!isMainThread) {
       const text = content.items
         .map((item) => (typeof item.str === 'string' ? item.str + (item.hasEOL ? '\n' : ' ') : ''))
         .join('');
-      pages.push(workerData.returnPages ? { page: number, text } : text);
+      if (workerData.returnPages) {
+        const viewport = page.getViewport({ scale: 1 });
+        const hasBodyText = content.items.some((item) => {
+          if (!item.transform || !/[\p{L}\p{N}]/u.test(item.str || '')) return false;
+          const [, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+          return y >= viewport.height * 0.1 && y <= viewport.height * 0.9;
+        });
+        pages.push({ page: number, text, hasBodyText });
+      } else pages.push(text);
       page.cleanup();
       if (index === numbers.length - 1 || Date.now() - reportedAt >= 250) {
         parentPort.postMessage({ type: 'progress', completed: index + 1, total: numbers.length });

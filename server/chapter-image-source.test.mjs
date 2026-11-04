@@ -105,3 +105,36 @@ test('人工修正正文优先，不额外调用图片模型；取消和鉴权�
   controller.abort();
   await assert.rejects(read(chapter, [material], controller.signal), { name: 'AbortError' });
 });
+
+test('33 页章节按两页一批读取且保留全部物理页码', async () => {
+  const requested = [];
+  const read = createChapterImageSource({
+    uploadRoot: 'unused',
+    previewRoot: 'unused',
+    renderPage: async (_material, page) => String(page),
+    readFile: async () => Buffer.from('image'),
+  });
+  const sections = await read(
+    { source_regions_json: [{ materialId: 7, startPage: 1, endPage: 33 }] },
+    [material],
+    undefined,
+    [],
+    undefined,
+    async (messages) => {
+      const pages = messages
+        .at(-1)
+        .content.filter((p) => p.type === 'text' && p.text.startsWith('【'))
+        .map((p) => Number(p.text.match(/第 (\d+) 页/)[1]));
+      requested.push(pages);
+      return JSON.stringify({
+        pages: pages.map((page) => ({ page, readable: true, text: `文字${page}` })),
+      });
+    },
+  );
+  assert.equal(requested.length, 17);
+  assert.deepEqual(
+    requested.flat(),
+    Array.from({ length: 33 }, (_, i) => i + 1),
+  );
+  assert.match(sections[0].content, /原 PDF 第 33 页/);
+});

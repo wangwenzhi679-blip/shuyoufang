@@ -79,11 +79,18 @@ export function registerChapterGenerationRoutes(
     let pageSections = null;
     try {
       pageSections = readChapterSummarySource
-        ? await readChapterSummarySource(chapter, materials, signal, corrections, req.updateProgress)
+        ? await readChapterSummarySource(
+            chapter,
+            materials,
+            signal,
+            corrections,
+            req.updateProgress,
+            (messages, partSignal, options) =>
+              askDeepSeek(messages, undefined, partSignal, options),
+          )
         : null;
     } catch (error) {
-      // OCR failed for the whole chapter: fall back to reading page images with the vision model.
-      if (!readChapterImageSource || !canReadChapterImages(error)) throw error;
+      if (!readChapterImageSource || error.pages || !canReadChapterImages(error)) throw error;
       await req.updateProgress?.('文字识别未通过，正在改用本章原页图片识读');
       pageSections = await readChapterImageSource(
         chapter,

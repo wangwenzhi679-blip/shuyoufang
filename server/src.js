@@ -279,6 +279,7 @@ const assistantContext = createAssistantContext({
   readPreferences,
   readChapterSummarySource,
   readAssistantPageSource,
+  askImages: askDeepSeek,
   assertImageModel: async (model) =>
     userAi.assertImages([{ content: [{ type: 'image_url' }] }], await userAi.model(model)),
 });

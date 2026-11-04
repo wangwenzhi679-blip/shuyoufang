@@ -38,151 +38,196 @@ async function acquire(signal) {
 export const needsOcr = (text) =>
   hasDamagedFormula(text) || (String(text || '').match(/[\p{L}\p{N}]/gu) || []).length < 24;
 
+const validOcr = (result) =>
+  typeof result?.text === 'string' &&
+  result.text.trim() &&
+  !hasDamagedFormula(result.text) &&
+  Number.isFinite(result.confidence) &&
+  result.confidence >= 30;
+
 export function createPdfOcrReader({
   cacheRoot,
   readPdfText = extractPdfText,
   recognize = recognizePdfImages,
   renderPage,
 }) {
-  return async (filename, { signal, pageNumbers, onProgress } = {}) => {
+  return async (filename, { signal, pageNumbers, onProgress, recoverPages, returnPages } = {}) => {
     const originalStat = await fs.stat(filename);
-    const native = await readPdfText(filename, { signal, pageNumbers, returnPages: true });
-    if (typeof native === 'string') return native; // Compatibility with injected import readers.
-    if (!native.some((item) => needsOcr(item.text)))
-      return native.map((item) => item.text).join('\n\n');
-    await onProgress?.('正在识别本章扫描页文字');
-    const release = await acquire(signal);
-    let snapshotDirectory;
-    try {
-      signal?.throwIfAborted();
-      const bytes = await fs.readFile(filename);
-      const currentStat = await fs.stat(filename);
-      if (currentStat.mtimeMs !== originalStat.mtimeMs || currentStat.size !== originalStat.size)
-        throw Object.assign(new Error('原 PDF 已变化，请重新生成'), { status: 409 });
-      const hash = createHash('sha256').update(bytes).digest('hex');
-      const root = path.join(cacheRoot, `tesseract7-chi-sim-300dpi-v4-${hash}`);
-      await fs.mkdir(root, { recursive: true });
-      const results = new Map(native.map((item) => [item.page, item.text]));
-      const nativeText = new Map(native.map((item) => [item.page, item.text]));
-      // Pages whose OCR result was unusable (e.g. covers, blank or image-only pages).
-      const skipped = [];
-      const missing = [];
-      for (const item of native) {
-        signal?.throwIfAborted();
-        if (!needsOcr(item.text)) continue;
-        try {
-          const cached = JSON.parse(
-            await fs.readFile(path.join(root, `${item.page}.json`), 'utf8'),
-          );
-          if (
-            cached.page === item.page &&
-            typeof cached.text === 'string' &&
-            !hasDamagedFormula(cached.text)
-          ) {
-            results.set(item.page, cached.text);
-            continue;
-          }
-        } catch (error) {
-          if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
-        }
-        missing.push(item.page);
-        results.delete(item.page);
-      }
-      if (missing.length && !renderPage) {
-        snapshotDirectory = await fs.mkdtemp(path.join(root, 'snapshot-'));
-        await fs.writeFile(path.join(snapshotDirectory, 'source.pdf'), bytes);
-      }
-      const render =
-        renderPage ||
-        createPdfPageImages({
-          uploadRoot: snapshotDirectory,
-          previewRoot: path.join(root, 'images'),
-          dpi: 300,
+    const checkSource = async () => {
+      const stat = await fs.stat(filename);
+      if (stat.mtimeMs !== originalStat.mtimeMs || stat.size !== originalStat.size)
+        throw Object.assign(new Error('原 PDF 已变化，请重新生成'), {
+          status: 409,
         });
-      let completed = 0;
-      for (let offset = 0; offset < missing.length; offset += 4) {
-        const images = [];
-        await onProgress?.(
-          `正在准备识别原页 ${offset + 1}-${Math.min(offset + 4, missing.length)}/${missing.length}`,
-        );
-        for (const page of missing.slice(offset, offset + 4)) {
+    };
+    const native = await readPdfText(filename, {
+      signal,
+      pageNumbers,
+      returnPages: true,
+    });
+    if (typeof native === 'string') return native;
+    const results = new Map(native.map(({ page, text }) => [page, text]));
+    const unresolved = new Set(
+      native
+        .filter(({ text, hasBodyText }) => hasBodyText === false || needsOcr(text))
+        .map(({ page }) => page),
+    );
+    if (unresolved.size) {
+      await onProgress?.('正在识别扫描页文字');
+      const release = await acquire(signal);
+      let snapshotDirectory;
+      try {
+        signal?.throwIfAborted();
+        const bytes = await fs.readFile(filename);
+        await checkSource();
+        const hash = createHash('sha256').update(bytes).digest('hex');
+        const root = path.join(cacheRoot, 'ocr-v5-' + hash);
+        await fs.mkdir(root, { recursive: true });
+        const save = async (result) => {
+          // Tesseract inserts spaces between Chinese words; keep line breaks and other scripts.
+          result = {
+            ...result,
+            text: result.text.replace(/(?<=\p{Script=Han})[ \t]+(?=\p{Script=Han})/gu, ''),
+          };
+          const temporary = path.join(root, result.page + '-' + randomUUID() + '.tmp');
+          try {
+            await fs.writeFile(temporary, JSON.stringify(result));
+            signal?.throwIfAborted();
+            await fs.rename(temporary, path.join(root, result.page + '.json'));
+          } finally {
+            await fs.rm(temporary, { force: true });
+          }
+          results.set(result.page, result.text);
+          unresolved.delete(result.page);
+        };
+        for (const page of unresolved) {
           signal?.throwIfAborted();
-          // A source-hash-specific rendering avoids stale reader images if the file was replaced.
-          const image = await render(
-            { id: 1, stored_name: renderPage ? path.basename(filename) : 'source.pdf' },
-            page,
-          );
-          images.push({ page, filename: image });
+          try {
+            const cached = JSON.parse(await fs.readFile(path.join(root, page + '.json'), 'utf8'));
+            if (cached.page === page && validOcr(cached)) {
+              results.set(page, cached.text);
+              unresolved.delete(page);
+            }
+          } catch (error) {
+            if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+          }
         }
-        if (images.length)
+        if (unresolved.size && !renderPage) {
+          snapshotDirectory = await fs.mkdtemp(path.join(root, 'snapshot-'));
+          await fs.writeFile(path.join(snapshotDirectory, 'source.pdf'), bytes);
+        }
+        const material = {
+          id: 1,
+          stored_name: renderPage ? path.basename(filename) : 'source.pdf',
+        };
+        const makeRenderer = (dpi) =>
+          renderPage ||
+          createPdfPageImages({
+            uploadRoot: snapshotDirectory,
+            previewRoot: path.join(root, 'images-' + dpi),
+            dpi,
+          });
+        const run = async (pages, render, enhanced) => {
+          const images = [];
+          for (const page of pages) {
+            signal?.throwIfAborted();
+            images.push({ page, filename: await render(material, page) });
+          }
+          const seen = new Set();
           await recognize(images, {
             signal,
+            enhanced,
+            timeoutMs: enhanced ? 25000 : 45000,
             onPage: async (result) => {
               signal?.throwIfAborted();
-              if (!missing.includes(result.page) || results.has(result.page))
+              if (!pages.includes(result.page) || seen.has(result.page))
                 throw new Error('OCR 返回了意外页面，请重试');
-              const damaged = typeof result.text === 'string' && hasDamagedFormula(result.text);
-              const lowConfidence =
-                typeof result.text === 'string' &&
-                result.text.trim() &&
-                Number.isFinite(result.confidence) &&
-                result.confidence < 30;
-              if (typeof result.text !== 'string' || damaged || lowConfidence) {
-                // A single bad page (cover, blank, image-only) must not fail the whole chapter.
-                console.warn(
-                  `[pdf-ocr] skip page ${result.page}: confidence=${result.confidence}, damagedFormula=${damaged}`,
-                );
-                skipped.push(result.page);
-                const fallback = nativeText.get(result.page) || '';
-                results.set(result.page, hasDamagedFormula(fallback) ? '' : fallback);
-                await onProgress?.(`本章文字识别 ${++completed}/${missing.length} 页`);
-                return;
-              }
-              results.set(result.page, result.text);
-              const temporary = path.join(root, `${result.page}-${randomUUID()}.tmp`);
-              try {
-                await fs.writeFile(temporary, JSON.stringify(result));
-                signal?.throwIfAborted();
-                await fs.rename(temporary, path.join(root, `${result.page}.json`));
-              } finally {
-                await fs.rm(temporary, { force: true });
-              }
-              await onProgress?.(`本章文字识别 ${++completed}/${missing.length} 页`);
+              seen.add(result.page);
+              if (validOcr(result)) await save(result);
             },
           });
-        signal?.throwIfAborted();
-        if (images.some((image) => !results.has(image.page)))
-          throw new Error('OCR 识别遗漏页面，请重试');
-      }
-      const finalStat = await fs.stat(filename);
-      if (finalStat.mtimeMs !== originalStat.mtimeMs || finalStat.size !== originalStat.size)
-        throw Object.assign(new Error('原 PDF 已变化，请重新生成'), { status: 409 });
-      const text = native
-        .map((item) =>
-          results.get(item.page)?.trim()
-            ? `【原 PDF 第 ${item.page} 页】\n${results.get(item.page)}`
-            : '',
-        )
-        .filter(Boolean)
-        .join('\n\n');
-      if (!text && skipped.length)
-        throw Object.assign(
-          new Error(
-            `原 PDF 第 ${skipped.join('、')} 页 OCR 识别置信度过低或文字无效，可改用图片识读或补充本章文字`,
-          ),
-          { status: 422, code: 'OCR_LOW_CONFIDENCE' },
-        );
-      return text;
-    } finally {
-      try {
-        if (
-          snapshotDirectory &&
-          path.resolve(snapshotDirectory).startsWith(path.resolve(cacheRoot) + path.sep)
-        )
-          await fs.rm(snapshotDirectory, { recursive: true, force: true });
+          if (seen.size !== pages.length)
+            throw Object.assign(new Error('OCR 识别遗漏页面，请重试'), {
+              status: 502,
+              code: 'OCR_WORKER_FAILURE',
+            });
+        };
+        const primary = makeRenderer(240);
+        const pages = [...unresolved];
+        let localError;
+        for (let offset = 0; offset < pages.length; offset += 4) {
+          await onProgress?.('正在识别原页 ' + (offset + 1) + '/' + pages.length);
+          try {
+            await run(pages.slice(offset, offset + 4), primary, false);
+          } catch (error) {
+            signal?.throwIfAborted();
+            if (!['OCR_WORKER_FAILURE', 'OCR_LANGUAGE_MISSING'].includes(error.code)) throw error;
+            localError = error;
+            if (error.code === 'OCR_LANGUAGE_MISSING') break;
+          }
+        }
+        const enhanced = makeRenderer(300);
+        if (localError?.code !== 'OCR_LANGUAGE_MISSING') {
+          for (const page of unresolved) {
+            signal?.throwIfAborted();
+            await onProgress?.('正在以更高清晰度重新识别原 PDF 第 ' + page + ' 页');
+            try {
+              await run([page], enhanced, true);
+            } catch (error) {
+              signal?.throwIfAborted();
+              if (error.code !== 'OCR_WORKER_FAILURE') throw error;
+              localError = error;
+            }
+          }
+        }
+        if (unresolved.size && localError && !recoverPages) throw localError;
       } finally {
-        release();
+        try {
+          if (
+            snapshotDirectory &&
+            path.dirname(snapshotDirectory).startsWith(path.resolve(cacheRoot) + path.sep)
+          )
+            await fs.rm(snapshotDirectory, { recursive: true, force: true });
+        } finally {
+          release();
+        }
       }
     }
+    if (unresolved.size && recoverPages) {
+      signal?.throwIfAborted();
+      await checkSource();
+      for (const { page, readable, text } of await recoverPages([...unresolved], signal)) {
+        if (
+          !unresolved.has(page) ||
+          !readable ||
+          typeof text !== 'string' ||
+          hasDamagedFormula(text)
+        )
+          continue;
+        // Vision results are specific to the model used for this request.
+        results.set(page, text);
+        unresolved.delete(page);
+      }
+    }
+    signal?.throwIfAborted();
+    await checkSource();
+    if (unresolved.size)
+      throw Object.assign(
+        new Error(
+          '原 PDF 第 ' +
+            [...unresolved].join('、') +
+            ' 页 OCR 识别置信度过低或文字无效，请查看原页或补充本章文字',
+        ),
+        { status: 422, code: 'OCR_LOW_CONFIDENCE', pages: [...unresolved] },
+      );
+    const pages = native.map(({ page }) => ({
+      page,
+      text: results.get(page) || '',
+    }));
+    if (returnPages) return pages;
+    return pages
+      .filter(({ text }) => text.trim())
+      .map(({ page, text }) => '【原 PDF 第 ' + page + ' 页】\n' + text)
+      .join('\n\n');
   };
 }

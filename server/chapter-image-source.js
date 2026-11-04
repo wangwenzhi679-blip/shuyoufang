@@ -16,7 +16,15 @@ export function createChapterImageSource({
   readFile = fs.readFile,
 }) {
   const render = renderPage || createPdfPageImages({ uploadRoot, previewRoot, dpi: 130 });
-  return async (chapter, materials, signal, corrections = [], onProgress, ask) => {
+  return async (
+    chapter,
+    materials,
+    signal,
+    corrections = [],
+    onProgress,
+    ask,
+    { pageResults = false } = {},
+  ) => {
     signal?.throwIfAborted();
     let value = chapter.source_regions_json;
     try {
@@ -125,6 +133,10 @@ export function createChapterImageSource({
         });
         for (const page of batch) {
           const item = result.find((item) => item.page === page);
+          if (pageResults) {
+            output.push({ ...item, materialId });
+            continue;
+          }
           if (!item.readable)
             throw Object.assign(
               new Error(`原 PDF 第 ${page} 页图片仍无法辨认，请查看原页或补充本章文字后再出题`),
@@ -137,7 +149,7 @@ export function createChapterImageSource({
       if (parts.length)
         output.push({ materialId, name: material.original_name, content: parts.join('\n\n') });
     }
-    if (!output.length)
+    if (!pageResults && !output.length)
       throw Object.assign(new Error('本章原页图片没有可用正文，请补充本章文字后再出题'), {
         status: 422,
       });

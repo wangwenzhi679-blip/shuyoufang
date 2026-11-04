@@ -14,8 +14,12 @@ export const regionsSchema = z
   .max(300);
 
 // Physical page mappings are authoritative: never substitute title matches or the whole book.
-export function createChapterSummarySource({ uploadRoot, readPdfText = extractPdfText }) {
-  return async (chapter, materials, signal, corrections = [], onProgress) => {
+export function createChapterSummarySource({
+  uploadRoot,
+  readPdfText = extractPdfText,
+  recoverPdfPages,
+}) {
+  return async (chapter, materials, signal, corrections = [], onProgress, ask) => {
     signal?.throwIfAborted();
     let regions = chapter.source_regions_json;
     if (regions == null) return null;
@@ -57,6 +61,10 @@ export function createChapterSummarySource({ uploadRoot, readPdfText = extractPd
         signal,
         pageNumbers: [...pages].sort((a, b) => a - b),
         onProgress,
+        recoverPages:
+          ask && recoverPdfPages
+            ? (failedPages) => recoverPdfPages(material, failedPages, signal, onProgress, ask)
+            : undefined,
       });
       signal?.throwIfAborted();
       if (!content.trim())

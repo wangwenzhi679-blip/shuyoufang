@@ -292,3 +292,50 @@ test('章节出题和多选答案核对都附带同一批原图，不调用OCR�
   assert.equal(calls.length, 2);
   assert.equal(res.body.questions[0].answer, 'AB');
 });
+
+test('整门课程的 33 页扫描资料分批识读并保留可跳转的页码', async () => {
+  let called = 0;
+  const f = fixture({
+    pageCount: async () => 33,
+    readLongSource: async ({ material, pages }, _signal, { ask }) => {
+      assert.equal(material.id, 1);
+      assert.deepEqual(
+        pages,
+        Array.from({ length: 33 }, (_, i) => i + 1),
+      );
+      await ask([], _signal, {});
+      called++;
+      return [{ materialId: 1, name: material.original_name, page: 33, content: '本章原文' }];
+    },
+  });
+  const context = createAssistantContext({
+    ...f,
+    sliceChapterText,
+    selectChapterQuestions,
+    assertCourse: async () => {},
+    applyChapterCorrections: async (_db, _course, _chapter, sections) => sections,
+    readPreferences: async () => ({ preferences: {} }),
+    assertImageModel: async (model) => assert.equal(model, 'configured'),
+    askImages: async (_messages, model) => assert.equal(model, 'configured'),
+  });
+  const result = await context(9, 1, null, '本章原文', 'configured', signal());
+  assert.equal(called, 1);
+  assert.match(result.text, /原 PDF 第 33 页/);
+  assert.equal(result.sources[0].page, 33);
+  assert.equal(f.rendered.length, 0);
+});
+
+test('文字模型可通过原页文字处理短章节', async () => {
+  const f = fixture({
+    readLongSource: async ({ pages }) => {
+      assert.deepEqual(pages, [15, 16, 17, 18, 19]);
+      return [{ materialId: 1, page: 19, content: '本章原文' }];
+    },
+  });
+  const result = await f.readAssistantPageSource(chapter, [material], signal(), [], () => {
+    throw Object.assign(new Error('不支持图片'), { code: 'AI_IMAGE_UNSUPPORTED' });
+  });
+  assert.equal(result.sections[0].page, 19);
+  assert.deepEqual(result.parts, []);
+  assert.deepEqual(f.rendered, []);
+});

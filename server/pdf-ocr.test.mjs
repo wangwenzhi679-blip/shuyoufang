@@ -109,7 +109,9 @@ test('等待中的OCR可以取消且不打断其他任务，空白页不能伪�
       await onPage({ page: 1, text: '', confidence: 0 });
     },
   });
-  const first = read(f.filename);
+  const first = read(f.filename, {
+    recoverPages: async () => [{ page: 1, readable: true, text: '' }],
+  });
   await ready;
   const controller = new AbortController();
   const second = read(f.filename, { signal: controller.signal });
@@ -117,9 +119,62 @@ test('等待中的OCR可以取消且不打断其他任务，空白页不能伪�
   await assert.rejects(second, { name: 'AbortError' });
   unblock();
   assert.equal(await first, '');
-  assert.equal(await read(f.filename), '');
+  await assert.rejects(read(f.filename), { code: 'OCR_LOW_CONFIDENCE', pages: [1] });
   await assert.rejects(
     recognizePdfImages([], { langPath: path.join(f.root, 'absent') }),
     /语言包缺失/,
   );
+});
+
+test('部分页面识别失败时不把不完整结果当作成功', async (t) => {
+  const f = await fixture(t);
+  const read = createPdfOcrReader({
+    ...f,
+    readPdfText: async () => [
+      { page: 1, text: good },
+      { page: 2, text: '' },
+    ],
+    renderPage: async () => 'page',
+    recognize: async (_images, { onPage }) =>
+      onPage({ page: 2, text: '不可靠内容', confidence: 5 }),
+  });
+  await assert.rejects(read(f.filename), { code: 'OCR_LOW_CONFIDENCE' });
+  const recovered = await read(f.filename, {
+    recoverPages: async (pages) => {
+      assert.deepEqual(pages, [2]);
+      return [{ page: 2, text: '视觉识读的原文', readable: true }];
+    },
+    returnPages: true,
+  });
+  assert.deepEqual(recovered, [
+    { page: 1, text: good },
+    { page: 2, text: '视觉识读的原文' },
+  ]);
+});
+
+test('低置信度页面单独重试并缓存成功结果', async (t) => {
+  const f = await fixture(t);
+  const calls = [];
+  const read = createPdfOcrReader({
+    ...f,
+    readPdfText: async () => [
+      { page: 1, text: '' },
+      { page: 2, text: '' },
+    ],
+    renderPage: async (_m, page) => String(page),
+    recognize: async (images, { onPage, enhanced }) => {
+      assert.equal(enhanced, calls.length === 1);
+      calls.push(images.map((image) => image.page));
+      for (const image of images)
+        await onPage({
+          page: image.page,
+          text: `文字${image.page}`,
+          confidence: image.page === 2 && calls.length === 1 ? 5 : 90,
+        });
+    },
+  });
+  assert.match(await read(f.filename), /文字2/);
+  assert.deepEqual(calls, [[1, 2], [2]]);
+  assert.match(await read(f.filename), /文字2/);
+  assert.equal(calls.length, 2);
 });

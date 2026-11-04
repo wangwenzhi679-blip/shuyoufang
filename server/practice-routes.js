@@ -71,6 +71,8 @@ export function registerPracticeRoutes(
       chapter.source_regions_json != null
         ? await applyChapterCorrections(db, course.id, chapter.id, [])
         : [];
+    const ask = (messages, partSignal, options) =>
+      askDeepSeek(messages, undefined, partSignal, options);
     let pageSections, pageImages;
     try {
       pageSections =
@@ -81,6 +83,7 @@ export function registerPracticeRoutes(
               signal,
               corrections,
               () => assertImageModel?.(),
+              { ask, onProgress: req.updateProgress },
             )).sections
           : readChapterSummarySource
             ? await readChapterSummarySource(
@@ -89,11 +92,12 @@ export function registerPracticeRoutes(
                 signal,
                 corrections,
                 req.updateProgress,
+                ask,
               )
             : null;
     } catch (error) {
-      if (!readChapterImageSource || !canReadChapterImages(error)) throw error;
-      await req.updateProgress?.('文字识别未通过，正在改用本章原页图片出题');
+      if (!readChapterImageSource || error.pages || !canReadChapterImages(error)) throw error;
+      await req.updateProgress?.('正在分批读取本章原页图片');
       pageSections = await readChapterImageSource(
         chapter,
         materials,
@@ -124,14 +128,19 @@ export function registerPracticeRoutes(
       }));
     chapterSources = await applyChapterCorrections(db, course.id, chapter.id, chapterSources);
     if (!chapterSources.length && !pageImages?.parts.length)
-      return res
-        .status(400)
-        .json({ message: '暂未找到当前章节资料，请调整章节名称或补充资料后出题' });
+      return res.status(400).json({
+        message: '暂未找到当前章节资料，请调整章节名称或补充资料后出题',
+      });
     const context = pageImages?.parts.length
       ? chapterSources.map((item) => `【${item.name}】\n${item.content}`).join('\n\n') +
         '\n以下为本章原页图片，直接根据图片出题。看不清的内容不得猜测。'
       : await prepareLongContext(
-          chapterSources.map((item) => `【${item.name}】\n${item.content}`).join('\n\n'),
+          chapterSources
+            .map(
+              (item) =>
+                `【${item.name}${item.page ? ' · 原 PDF 第 ' + item.page + ' 页' : ''}】\n${item.content}`,
+            )
+            .join('\n\n'),
           (messages, partSignal, options) => askDeepSeek(messages, undefined, partSignal, options),
           signal,
           {

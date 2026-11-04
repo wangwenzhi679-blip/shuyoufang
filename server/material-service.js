@@ -184,6 +184,35 @@ export function createMaterialService({
     // 给问答等操作保留一个并发名额；仍受平台总并发限制约束。
     concurrency: () => Math.max(1, Math.min(4, (runtime?.snapshot().aiConcurrency || 4) - 1)),
   });
+  const chapterPreviewRoot = path.join(
+    visionRoot || previewRoot || path.resolve('storage', 'previews'),
+    'chapter-pages',
+  );
+  const readChapterImageSource = createChapterImageSource({
+    uploadRoot,
+    previewRoot: chapterPreviewRoot,
+  });
+  const readPdfOcr = createPdfOcrReader({
+    cacheRoot: path.join(previewRoot || path.resolve('storage', 'previews'), 'ocr-text'),
+    readPdfText,
+  });
+  const recoverPdfPages = (material, pages, signal, onProgress, ask) =>
+    readChapterImageSource(
+      {
+        source_regions_json: pages.map((page) => ({
+          materialId: Number(material.id),
+          startPage: page,
+          endPage: page,
+        })),
+      },
+      [material],
+      signal,
+      [],
+      onProgress,
+      ask,
+      { pageResults: true },
+    );
+
   return {
     normalizeUploadedName,
     removeMaterialFiles,
@@ -193,24 +222,32 @@ export function createMaterialService({
     preparePdfOutline,
     readAssistantPageSource: createAssistantPageSource({
       uploadRoot,
-      previewRoot: path.join(
-        visionRoot || previewRoot || path.resolve('storage', 'previews'),
-        'chapter-pages',
-      ),
+      previewRoot: chapterPreviewRoot,
+      readLongSource: async ({ material, pages }, signal, { ask, onProgress }) => {
+        const result = await readPdfOcr(path.join(uploadRoot, material.stored_name), {
+          signal,
+          pageNumbers: pages,
+          onProgress,
+          returnPages: true,
+          recoverPages: ask
+            ? (failedPages) => recoverPdfPages(material, failedPages, signal, onProgress, ask)
+            : undefined,
+        });
+        return result
+          .filter(({ text }) => text.trim())
+          .map(({ page, text }) => ({
+            materialId: Number(material.id),
+            name: material.original_name,
+            page,
+            content: text,
+          }));
+      },
     }),
-    readChapterImageSource: createChapterImageSource({
-      uploadRoot,
-      previewRoot: path.join(
-        visionRoot || previewRoot || path.resolve('storage', 'previews'),
-        'chapter-pages',
-      ),
-    }),
+    readChapterImageSource,
     readChapterSummarySource: createChapterSummarySource({
       uploadRoot,
-      readPdfText: createPdfOcrReader({
-        cacheRoot: path.join(previewRoot || path.resolve('storage', 'previews'), 'ocr-text'),
-        readPdfText,
-      }),
+      readPdfText: readPdfOcr,
+      recoverPdfPages,
     }),
   };
 }
