@@ -21,6 +21,7 @@ import {
 import { MaterialNoteExcerpt, ChapterMaterialContent } from './MaterialContent.jsx';
 import { captureLearningReturn, restoreLearningViewport } from './learning-return.mjs';
 import { MaterialImportTasks } from './MaterialImportTasks.jsx';
+import { readCourseRoute } from './course-route.mjs';
 
 export function CourseDetail({
   materialImports,
@@ -30,6 +31,7 @@ export function CourseDetail({
   navigationTarget,
   userId,
   onVisitChapter,
+  onChapterPath,
   onSavePracticeProgress,
   onBack,
   onUpdate,
@@ -147,8 +149,15 @@ export function CourseDetail({
   const [chapterDraftPreview, setChapterDraftPreview] = useState(false);
   useEffect(() => setDrafts(courseData.chapterDrafts || []), [courseData.chapterDrafts]);
   useEffect(() => {
-    if (!courseData.chapters.some((chapter) => chapter.id === selectedChapterId))
+    if (!courseData.chapters.some((chapter) => chapter.id === selectedChapterId)) {
       setSelectedChapterId(courseData.chapters[0]?.id || null);
+      const route = readCourseRoute(window.location.pathname);
+      if (
+        route?.courseId === Number(courseData.course.id) &&
+        route.chapterId === Number(selectedChapterId)
+      )
+        onChapterPath(null, activeTab, true);
+    }
   }, [courseData.chapters, selectedChapterId]);
   const initialChapter = useRef(true);
   useEffect(() => {
@@ -350,6 +359,7 @@ export function CourseDetail({
   }, [activeTab, loadingChapter, isCurrentContent]);
   const selectAndScrollChapter = (chapter) => {
     if (!chapter) return;
+    onChapterPath(chapter.id, activeTab);
     setSelectedChapterId(chapter.id);
     if (activeTab === 'materials' && chapter.id === selectedChapterId) readChapter(chapter);
     requestAnimationFrame(() =>

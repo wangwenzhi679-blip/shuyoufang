@@ -1,4 +1,5 @@
 import { rememberCourse, recalledCourse, forgetCourse } from './course-resume.mjs';
+import { courseEntryTarget, coursePath, readCourseRoute } from './course-route.mjs';
 import { captureLearningReturn } from './learning-return.mjs';
 import { ConfirmModal, NameEditor } from './CourseDialogs.jsx';
 import { MaterialImportTasks, useMaterialImports } from './MaterialImportTasks.jsx';
@@ -33,8 +34,9 @@ export function CourseWorkspace({
   const [accountDialog, setAccountDialog] = useState(null);
   const [courses, setCourses] = useState([]);
   const [activeCourse, setActiveCourse] = useState(null);
-  const [activeView, setActiveView] = useState(
-    () => sessionStorage.getItem('math-auth-active-view') || 'home',
+  const [initialRoute] = useState(() => readCourseRoute(window.location.pathname));
+  const [activeView, setActiveView] = useState(() =>
+    initialRoute ? 'courses' : sessionStorage.getItem('math-auth-active-view') || 'home',
   );
   const [reviewTarget, setReviewTarget] = useState(
     () => window.history.state?.reviewTaskId || null,
@@ -43,6 +45,11 @@ export function CourseWorkspace({
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState('');
   const [navigationTarget, setNavigationTarget] = useState(null);
+  const [courseRouteRevision, setCourseRouteRevision] = useState(0);
+  const [openingCourse, setOpeningCourse] = useState(Boolean(initialRoute?.courseId));
+  const [courseNavigationError, setCourseNavigationError] = useState('');
+  const courseRequest = useRef(0);
+  const currentPath = useRef(window.location.pathname);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const learningPlans = useLearningPlans(token);
@@ -123,7 +130,7 @@ export function CourseWorkspace({
   }, [error]);
 
   useEffect(() => {
-    if (!window.history.state?.mathAuthView)
+    if (!initialRoute && !window.history.state?.mathAuthView)
       window.history.replaceState(
         { mathAuthView: sessionStorage.getItem('math-auth-active-view') || 'home' },
         '',
@@ -180,6 +187,9 @@ export function CourseWorkspace({
     );
   };
   const showView = (view, historyDetails = {}) => {
+    courseRequest.current += 1;
+    setOpeningCourse(false);
+    setCourseNavigationError('');
     setReviewTarget(null);
     setSearchWrong(null);
     if (activeCourse) {
@@ -198,11 +208,13 @@ export function CourseWorkspace({
     setActiveCourse(null);
     setNavigationTarget(null);
     setActiveView(view);
+    const path = view === 'courses' ? coursePath() : '/';
     window.history.pushState(
       { ...historyDetails, mathAuthView: view, searchCanGoBack: view === 'search' },
       '',
-      window.location.href,
+      path,
     );
+    currentPath.current = path;
   };
 
   const loadCourses = async () => {
@@ -218,27 +230,71 @@ export function CourseWorkspace({
     }
   };
 
-  const openCourse = async (courseId, target = null) => {
+  const showCourse = (data, target, chapterId, replace = false, state = null) => {
+    const requestedChapter = chapterId || target?.chapterId;
+    const missingChapter =
+      requestedChapter &&
+      !data.chapters.some((chapter) => Number(chapter.id) === Number(requestedChapter));
+    const resolvedTarget = missingChapter ? null : target;
+    const path = coursePath(data.course.id, missingChapter ? null : chapterId);
+    const entry = {
+      ...state,
+      mathAuthView: 'course',
+      courseId: data.course.id,
+      chapterId: missingChapter ? null : requestedChapter || null,
+      navigationTarget: resolvedTarget,
+    };
+    if (missingChapter) {
+      delete entry.mathAuthPanel;
+      delete entry.materialId;
+    }
+    window.history[replace ? 'replaceState' : 'pushState'](entry, '', path);
+    currentPath.current = path;
+    sessionStorage.setItem('math-auth-active-course', String(data.course.id));
+    if (resolvedTarget?.chapterId)
+      sessionStorage.setItem('math-auth-active-chapter', String(resolvedTarget.chapterId));
+    else if (missingChapter) sessionStorage.removeItem('math-auth-active-chapter');
+    setActiveCourse(data);
+    setActiveView('courses');
+    setNavigationTarget(resolvedTarget);
+    setCourseNavigationError(missingChapter ? '找不到这个章节，已打开课程。' : '');
+    setError('');
+  };
+
+  const openCourse = async (courseId, target = null, restore = null) => {
+    const sequence = ++courseRequest.current;
+    setOpeningCourse(true);
+    setCourseNavigationError('');
     try {
-      const data = await request(`courses/${courseId}`, { token });
-      setActiveCourse(data);
-      setActiveView('courses');
-      setNavigationTarget(target);
-      if (target?.chapterId)
-        sessionStorage.setItem('math-auth-active-chapter', String(target.chapterId));
-      window.history.pushState(
-        {
-          mathAuthView: 'course',
-          courseId,
-          chapterId: target?.chapterId || null,
-          navigationTarget: target,
-        },
-        '',
-        window.location.href,
+      const data =
+        restore && Number(activeCourse?.course.id) === Number(courseId)
+          ? activeCourse
+          : await request(`courses/${courseId}`, { token });
+      if (sequence !== courseRequest.current) return;
+      showCourse(
+        data,
+        target,
+        restore ? restore.chapterId : target?.chapterId,
+        Boolean(restore),
+        restore?.state,
       );
-      setError('');
+      if (restore) setCourseRouteRevision((current) => current + 1);
     } catch (reason) {
-      setError(reason.message);
+      if (sequence !== courseRequest.current) return;
+      if (restore) {
+        sessionStorage.removeItem('math-auth-active-course');
+        if ([403, 404].includes(reason.status)) forgetCourse(sessionStorage, user.id);
+        setActiveCourse(null);
+        setNavigationTarget(null);
+        setActiveView('courses');
+        if ([403, 404].includes(reason.status)) {
+          currentPath.current = coursePath();
+          window.history.replaceState({ mathAuthView: 'courses' }, '', currentPath.current);
+        }
+      }
+      setCourseNavigationError(reason.message);
+    } finally {
+      if (sequence === courseRequest.current) setOpeningCourse(false);
     }
   };
 
@@ -257,6 +313,21 @@ export function CourseWorkspace({
 
   useEffect(() => {
     loadCourses();
+    if (initialRoute?.courseId) {
+      const state = window.history.state;
+      openCourse(initialRoute.courseId, courseEntryTarget(initialRoute, state), {
+        chapterId: initialRoute.chapterId,
+        state: Number(state?.courseId) === initialRoute.courseId ? state : null,
+      });
+    } else if (initialRoute) {
+      sessionStorage.removeItem('math-auth-active-course');
+      sessionStorage.removeItem('math-auth-active-chapter');
+      currentPath.current = coursePath();
+      window.history.replaceState({ mathAuthView: 'courses' }, '', currentPath.current);
+    }
+    return () => {
+      courseRequest.current += 1;
+    };
   }, []);
   useEffect(() => {
     if (['home', 'courses'].includes(activeView) && !activeCourse) loadHome();
@@ -305,78 +376,84 @@ export function CourseWorkspace({
       sessionStorage.setItem('math-auth-active-course', String(activeCourse.course.id));
   }, [activeCourse]);
   useEffect(() => {
-    const handleBrowserBack = (event) => {
+    const handlePopState = (event) => {
+      const path = window.location.pathname;
+      const previousPath = currentPath.current;
+      currentPath.current = path;
       const state = event.state;
+      const route = readCourseRoute(path);
       setReviewTarget(state?.reviewTaskId || null);
       setSearchWrong(state?.searchWrongId || null);
-      setActiveView(
-        ['home', 'courses', 'assistant', 'wrong-review', 'plans', 'search'].includes(
-          state?.mathAuthView,
-        )
-          ? state.mathAuthView
-          : 'courses',
-      );
-      if (!state?.mathAuthView || state.mathAuthView !== 'course') {
-        sessionStorage.removeItem('math-auth-active-course');
-        setActiveCourse(null);
+      if (route?.courseId) {
+        if (path === previousPath && Number(activeCourse?.course.id) === route.courseId) return;
+        openCourse(route.courseId, courseEntryTarget(route, state), {
+          chapterId: route.chapterId,
+          state: Number(state?.courseId) === route.courseId ? state : null,
+        });
         return;
       }
-      if (
-        state.mathAuthView === 'course' &&
-        Number(state.courseId) !== Number(activeCourse?.course?.id)
-      ) {
-        request(`courses/${state.courseId}`, { token })
-          .then((data) => {
-            setActiveCourse(data);
-            setNavigationTarget({
-              ...(state.navigationTarget || { chapterId: state.chapterId }),
-              returnLocation: state.returnLocation,
-            });
-          })
-          .catch(() => {
-            sessionStorage.removeItem('math-auth-active-course');
-            setActiveCourse(null);
-          });
-      }
+      courseRequest.current += 1;
+      setOpeningCourse(false);
+      setCourseNavigationError('');
+      sessionStorage.removeItem('math-auth-active-course');
+      sessionStorage.removeItem('math-auth-active-chapter');
+      setActiveCourse(null);
+      setNavigationTarget(null);
+      const views = ['home', 'courses', 'assistant', 'wrong-review', 'plans', 'search'];
+      setActiveView(
+        route ? 'courses' : views.includes(state?.mathAuthView) ? state.mathAuthView : 'home',
+      );
     };
-    window.addEventListener('popstate', handleBrowserBack);
-    return () => window.removeEventListener('popstate', handleBrowserBack);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, [activeCourse, token]);
   useEffect(() => {
     const savedCourseId = sessionStorage.getItem('math-auth-active-course');
-    if (activeView !== 'courses' || activeCourse || !savedCourseId || !courses.length) return;
-    let live = true;
+    if (activeView !== 'courses' || activeCourse || !savedCourseId || openingCourse) return;
     const resume = recalledCourse(sessionStorage, user.id);
-    request(`courses/${savedCourseId}`, { token })
-      .then((data) => {
-        if (!live) return;
-        const target =
-          Number(resume?.courseId) === Number(savedCourseId)
-            ? resume.navigationTarget
-            : window.history.state?.navigationTarget || null;
-        setActiveCourse(data);
-        setNavigationTarget(target);
-        window.history.replaceState(
-          {
-            mathAuthView: 'course',
-            courseId: data.course.id,
-            chapterId: target?.chapterId,
-            navigationTarget: target,
-          },
-          '',
-          window.location.href,
-        );
-      })
-      .catch((reason) => {
-        if (!live) return;
-        sessionStorage.removeItem('math-auth-active-course');
-        if ([403, 404].includes(reason.status)) forgetCourse(sessionStorage, user.id);
-        setError(reason.message);
-      });
-    return () => {
-      live = false;
+    const target =
+      Number(resume?.courseId) === Number(savedCourseId)
+        ? resume.navigationTarget
+        : window.history.state?.navigationTarget || {
+            chapterId: Number(sessionStorage.getItem('math-auth-active-chapter')) || null,
+          };
+    openCourse(savedCourseId, target, { chapterId: target?.chapterId });
+  }, [activeView, activeCourse, openingCourse, token, user.id]);
+
+  const updateChapterPath = (chapterId, tab, replace = false) => {
+    const courseId = activeCourse.course.id;
+    const path = coursePath(courseId, chapterId);
+    if (path === currentPath.current) return;
+    courseRequest.current += 1;
+    setOpeningCourse(false);
+    setCourseNavigationError('');
+    const entry = {
+      mathAuthView: 'course',
+      courseId,
+      chapterId,
+      navigationTarget: chapterId ? { chapterId, tab } : null,
     };
-  }, [courses, activeView, activeCourse, token, user.id]);
+    window.history[replace ? 'replaceState' : 'pushState'](entry, '', path);
+    currentPath.current = path;
+  };
+
+  const returnToCourseList = (replace = false) => {
+    courseRequest.current += 1;
+    setOpeningCourse(false);
+    setCourseNavigationError('');
+    forgetCourse(sessionStorage, user.id);
+    sessionStorage.removeItem('math-auth-active-course');
+    sessionStorage.removeItem('math-auth-active-chapter');
+    setActiveCourse(null);
+    setNavigationTarget(null);
+    setActiveView('courses');
+    currentPath.current = coursePath();
+    window.history[replace ? 'replaceState' : 'pushState'](
+      { mathAuthView: 'courses' },
+      '',
+      currentPath.current,
+    );
+  };
 
   const createCourse = async (values) => {
     const { files, ...courseValues } = values;
@@ -548,7 +625,8 @@ export function CourseWorkspace({
       onConfirm: async () => {
         try {
           const result = await request(`courses/${targetCourse.id}`, { token, method: 'DELETE' });
-          if (Number(activeCourse?.course?.id) === Number(targetCourse.id)) setActiveCourse(null);
+          if (readCourseRoute(currentPath.current)?.courseId === Number(targetCourse.id))
+            returnToCourseList(true);
           if (Number(shelfLibrary?.course?.id) === Number(targetCourse.id)) setShelfLibrary(null);
           await loadCourses();
           if (result.cleanupFailed)
@@ -957,14 +1035,21 @@ export function CourseWorkspace({
             </button>
           </div>
         )}
-        {error && (
+        {(error || courseNavigationError) && (
           <div
             className={`toast ${error.startsWith('暂未从资料中定位到本章内容') ? 'toast-temporary' : ''}`}
             role="alert"
           >
             <span>!</span>
-            {error}
-            <button type="button" aria-label="关闭提示" onClick={() => setError('')}>
+            {error || courseNavigationError}
+            <button
+              type="button"
+              aria-label="关闭提示"
+              onClick={() => {
+                setError('');
+                setCourseNavigationError('');
+              }}
+            >
               ×
             </button>
           </div>
@@ -1123,26 +1208,21 @@ export function CourseWorkspace({
               onCourses={() => showView('courses')}
             />
           </>
+        ) : openingCourse && !activeCourse ? (
+          <p role="status">正在打开课程…</p>
         ) : activeCourse ? (
           <CourseDetail
             materialImports={materialImports}
             token={token}
-            key={`${activeCourse.course.id}-${navigationTarget?.practiceId || ''}-${navigationTarget?.attempt?.id || ''}-${navigationTarget?.chapterId || ''}-${navigationTarget?.tab || ''}`}
+            key={`${activeCourse.course.id}-${courseRouteRevision}-${navigationTarget?.practiceId || ''}-${navigationTarget?.attempt?.id || ''}-${navigationTarget?.chapterId || ''}-${navigationTarget?.tab || ''}`}
             onSetChapterProgress={setChapterProgress}
             courseData={activeCourse}
             navigationTarget={navigationTarget}
             userId={user.id}
             onVisitChapter={visitChapter}
+            onChapterPath={updateChapterPath}
             onSavePracticeProgress={savePracticeProgress}
-            onBack={() => {
-              forgetCourse(sessionStorage, user.id);
-              sessionStorage.removeItem('math-auth-active-course');
-              sessionStorage.removeItem('math-auth-active-chapter');
-              setActiveCourse(null);
-              setNavigationTarget(null);
-              setActiveView('courses');
-              window.history.pushState({ mathAuthView: 'courses' }, '', window.location.href);
-            }}
+            onBack={() => returnToCourseList()}
             onUpdate={() =>
               setNameEditor({
                 kind: 'course',
