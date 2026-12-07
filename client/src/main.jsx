@@ -17,8 +17,6 @@ import './study-page-hero.css';
 import './learning-plans.css';
 import './style.css';
 import './wrong-question-notes.css';
-import './wrong-review.css';
-import './review-polish.css';
 import './editorial-theme.css';
 import './account.css';
 import './ink-cover.css';

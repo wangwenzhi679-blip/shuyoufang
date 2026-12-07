@@ -11,8 +11,8 @@ import LearningOverview from './LearningOverview';
 import Search from './Search';
 import { ReviewSchedulePanel } from './ReviewSchedules';
 import LearningPlanPanel, { useLearningPlans, PlanTaskTray } from './LearningPlans';
-import { useEffect, useRef, useState } from 'react';
-import WrongReview from './WrongReview';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import RecoveryBoundary from './RecoveryBoundary.jsx';
 import { NoteTaskTray } from './NoteJobs';
 import CourseShelf from './CourseShelf.jsx';
 import CourseForm from './CourseForm.jsx';
@@ -20,6 +20,8 @@ import { Brand } from './Brand.jsx';
 import { AssistantLanding } from './StudentContent.jsx';
 import { CourseDetail } from './CourseDetail.jsx';
 import { ShelfLibraryModal } from './ShelfLibraryModal.jsx';
+
+const WrongReview = lazy(() => import('./WrongReview.jsx'));
 
 export function CourseWorkspace({
   token,
@@ -1166,18 +1168,25 @@ export function CourseWorkspace({
             onOpenTask={openCourse}
           />
         ) : activeView === 'wrong-review' ? (
-          <WrongReview
-            userId={user.id}
+          <RecoveryBoundary
             key={reviewTarget || searchWrong || 'list'}
-            wrongQuestionId={searchWrong}
-            token={token}
-            scheduleId={reviewTarget}
-            onOpenSchedule={openScheduledReview}
-            onCloseSchedule={() => {
-              sessionStorage.setItem('math-auth-review-panel', 'schedule');
-              showView('wrong-review');
-            }}
-          />
+            label="错题复习"
+            allowReload
+          >
+            <Suspense fallback={<p role="status">正在打开错题复习…</p>}>
+              <WrongReview
+                userId={user.id}
+                wrongQuestionId={searchWrong}
+                token={token}
+                scheduleId={reviewTarget}
+                onOpenSchedule={openScheduledReview}
+                onCloseSchedule={() => {
+                  sessionStorage.setItem('math-auth-review-panel', 'schedule');
+                  showView('wrong-review');
+                }}
+              />
+            </Suspense>
+          </RecoveryBoundary>
         ) : activeView === 'assistant' ? (
           <>
             {window.history.state?.assistantReturn && (
