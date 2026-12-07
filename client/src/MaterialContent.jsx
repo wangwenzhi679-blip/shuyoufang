@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoteExcerpt } from './LearningNotes';
 import { splitImportedContent } from './imported-content.mjs';
-import { api } from './student-api.mjs';
+import { requestBlob } from './api-client.mjs';
 
 export function OriginalPdfPage({ courseId, materialId, page, onReadOriginal }) {
   const element = useRef(null);
@@ -35,13 +35,13 @@ export function OriginalPdfPage({ courseId, materialId, page, onReadOriginal }) 
     let alive = true;
     let objectUrl;
     const controller = new AbortController();
-    fetch(`${api}courses/${courseId}/materials/${materialId}/pages/${page}`, {
-      headers: { Authorization: `Bearer ${localStorage.token}` },
+    requestBlob(`courses/${courseId}/materials/${materialId}/pages/${page}`, {
+      token: localStorage.token,
       signal: controller.signal,
+      errorMessage: '原页加载失败，请打开原文件阅读。',
     })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('原页加载失败，请打开原文件阅读。');
-        objectUrl = URL.createObjectURL(await response.blob());
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
         if (alive) setUrl(objectUrl);
         else URL.revokeObjectURL(objectUrl);
       })

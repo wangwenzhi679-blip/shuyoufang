@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requestJson, requestBlob } from './api-client.mjs';
+import { requestJson, requestBlob, subscribeToUnauthorized } from './api-client.mjs';
 
 test('JSON 请求使用统一地址、身份信息，并传递取消信号', async (t) => {
   const controller = new AbortController();
@@ -124,4 +124,23 @@ test('模型故障给设置指引，网络错误保留网络提示，登录失�
     requestJson('me'),
     (error) => error.status === 401 && error.message === '请先登录',
   );
+});
+
+test('只有带令牌的业务请求收到 401 才触发会话复核', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 401 }));
+  const tokens = [];
+  const unsubscribe = subscribeToUnauthorized((token) => tokens.push(token));
+  t.after(unsubscribe);
+
+  await assert.rejects(requestBlob('private-image', { token: 'first' }), { status: 401 });
+  await assert.rejects(requestJson('auth/login'), { status: 401 });
+  await assert.rejects(requestJson('/auth/me?source=test', { token: 'first' }), { status: 401 });
+  await assert.rejects(requestJson('auth/logout', { token: 'first' }), { status: 401 });
+  fetch.mock.mockImplementation(async () => new Response('', { status: 403 }));
+  await assert.rejects(requestJson('courses', { token: 'first' }), { status: 403 });
+  assert.deepEqual(tokens, ['first']);
+  unsubscribe();
+  fetch.mock.mockImplementation(async () => new Response('', { status: 401 }));
+  await assert.rejects(requestJson('courses', { token: 'second' }), { status: 401 });
+  assert.deepEqual(tokens, ['first']);
 });

@@ -4,6 +4,20 @@ import { withAdminHelp } from '../../shared/error-help.mjs';
 const responseError = (message, status) =>
   Object.assign(new Error(status === 401 ? message : withAdminHelp(message)), { status });
 
+const unauthorizedListeners = new Set();
+
+export function subscribeToUnauthorized(listener) {
+  unauthorizedListeners.add(listener);
+  return () => unauthorizedListeners.delete(listener);
+}
+
+function notifyUnauthorized(status, token, path) {
+  if (status !== 401 || !token) return;
+  const endpoint = path.replace(/^\/+/, '').split('?')[0];
+  if (endpoint === 'auth/me' || endpoint === 'auth/logout') return;
+  for (const listener of unauthorizedListeners) listener(token);
+}
+
 async function sendRequest(path, options) {
   const {
     token,
@@ -32,6 +46,7 @@ async function sendRequest(path, options) {
     if (error.name === 'AbortError' || fetchOptions.signal?.aborted) throw error;
     throw responseError('网络连接失败，请检查网络后重试', 0);
   }
+  notifyUnauthorized(response.status, token, path);
   if (!response.ok) await readJson(response, errorMessage || '请求失败');
   return response;
 }
@@ -92,6 +107,7 @@ export function requestUpload(path, { token, body, onProgress, signal } = {}) {
     xhr.onload = async () => {
       try {
         if (!xhr.status) throw responseError('网络连接中断，资料上传失败，请重试', 0);
+        notifyUnauthorized(xhr.status, token, path);
         const data = await readJson(
           new Response(xhr.responseText || null, { status: xhr.status }),
           '资料上传失败，请检查文件大小或稍后重试',

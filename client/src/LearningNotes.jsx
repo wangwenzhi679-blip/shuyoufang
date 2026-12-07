@@ -1,21 +1,20 @@
-import { API_ROOT } from './api-base.mjs';
+import { requestJson } from './api-client.mjs';
 import PaperDialog from './PaperDialog.jsx';
+import RecoveryBoundary from './RecoveryBoundary.jsx';
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { textDocument, appendExcerpt } from '../../shared/note-document.mjs';
 
 const RichNoteEditor = lazy(() => import('./RichNoteEditor.jsx'));
 
-const endpoint = (course, chapter) => `${API_ROOT}/courses/${course}/chapters/${chapter}/note`;
 const draftKey = (user, course, chapter) => `chapter-note:${user}:${course}:${chapter}`;
 async function api(token, course, chapter, payload) {
-  const response = await fetch(endpoint(course, chapter), {
+  const { note } = await requestJson(`courses/${course}/chapters/${chapter}/note`, {
+    token,
     method: payload ? 'PUT' : 'GET',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: payload ? JSON.stringify(payload) : undefined,
+    body: payload,
+    errorMessage: '笔记保存失败',
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.message || '笔记保存失败');
-  return data.note;
+  return note;
 }
 function draft(user, course, chapter) {
   try {
@@ -27,9 +26,11 @@ function draft(user, course, chapter) {
 
 export function LearningNotes(props) {
   return (
-    <Suspense fallback={<p role="status">正在加载笔记编辑器…</p>}>
-      <RichNoteEditor {...props} />
-    </Suspense>
+    <RecoveryBoundary label="笔记编辑器" allowReload>
+      <Suspense fallback={<p role="status">正在加载笔记编辑器…</p>}>
+        <RichNoteEditor {...props} />
+      </Suspense>
+    </RecoveryBoundary>
   );
 }
 
@@ -64,14 +65,7 @@ export function NoteExcerpt({
   useEffect(() => {
     if (!open || !selectedCourse) return;
     let live = true;
-    fetch(`${API_ROOT}/courses/${selectedCourse}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message);
-        return data;
-      })
+    requestJson(`courses/${selectedCourse}`, { token })
       .then((data) => {
         if (live) {
           setChapters(data.chapters || []);

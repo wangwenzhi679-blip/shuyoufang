@@ -1,4 +1,5 @@
 import AdminStartup from './AdminStartup.jsx';
+import RecoveryBoundary, { PageLoadError } from './RecoveryBoundary.jsx';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 // 保留原有样式层叠顺序，学生端和管理端的业务代码按入口加载。
@@ -42,16 +43,13 @@ async function start() {
     const App = isAdminPage
       ? (await import('./AdminApp.jsx')).default
       : (await import('./StudentApp.jsx')).App;
-    root.render(<App />);
-  } catch {
     root.render(
-      <div className="loading-screen" role="alert">
-        <p>页面加载失败，请重新加载。</p>
-        <button type="button" onClick={() => window.location.reload()}>
-          重新加载
-        </button>
-      </div>,
+      <RecoveryBoundary>
+        <App />
+      </RecoveryBoundary>,
     );
+  } catch {
+    root.render(<PageLoadError />);
   }
 }
 

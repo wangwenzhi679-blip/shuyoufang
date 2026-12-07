@@ -3,7 +3,7 @@ import { courseEntryTarget, coursePath, readCourseRoute } from './course-route.m
 import { captureLearningReturn } from './learning-return.mjs';
 import { ConfirmModal, NameEditor } from './CourseDialogs.jsx';
 import { MaterialImportTasks, useMaterialImports } from './MaterialImportTasks.jsx';
-import { requestJson as request } from './api-client.mjs';
+import { requestBlob, requestJson as request } from './api-client.mjs';
 import AccountPanel, { AccountEntry } from './AccountPanel.jsx';
 import AnnouncementBanner from './AnnouncementBanner.jsx';
 import { pendingAttempt } from './attempt-request.mjs';
@@ -16,7 +16,6 @@ import WrongReview from './WrongReview';
 import { NoteTaskTray } from './NoteJobs';
 import CourseShelf from './CourseShelf.jsx';
 import CourseForm from './CourseForm.jsx';
-import { api } from './student-api.mjs';
 import { Brand } from './Brand.jsx';
 import { AssistantLanding } from './StudentContent.jsx';
 import { CourseDetail } from './CourseDetail.jsx';
@@ -560,15 +559,11 @@ export function CourseWorkspace({
 
   const openMaterialFile = async (material) => {
     try {
-      const response = await fetch(
-        `${api}courses/${activeCourse.course.id}/materials/${material.id}/file`,
-        { headers: { Authorization: `Bearer ${token}` } },
+      const blob = await requestBlob(
+        `courses/${activeCourse.course.id}/materials/${material.id}/file`,
+        { token, errorMessage: '无法打开原文件' },
       );
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.message || '无法打开原文件');
-      }
-      const url = URL.createObjectURL(await response.blob());
+      const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (reason) {
@@ -578,15 +573,11 @@ export function CourseWorkspace({
 
   const openMaterialPreview = async (material) => {
     try {
-      const response = await fetch(
-        `${api}courses/${activeCourse.course.id}/materials/${material.id}/preview`,
-        { headers: { Authorization: `Bearer ${token}` } },
+      const blob = await requestBlob(
+        `courses/${activeCourse.course.id}/materials/${material.id}/preview`,
+        { token, errorMessage: '无法生成原样预览' },
       );
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.message || '无法生成原样预览');
-      }
-      const url = URL.createObjectURL(await response.blob());
+      const url = URL.createObjectURL(blob);
       return { url, material };
     } catch (reason) {
       setError(reason.message);

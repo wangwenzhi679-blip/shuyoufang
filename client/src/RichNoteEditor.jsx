@@ -1,4 +1,4 @@
-import { API_ROOT } from './api-base.mjs';
+import { requestBlob } from './api-client.mjs';
 import PaperDialog from './PaperDialog.jsx';
 import { registerAccountGuard } from './account-state.js';
 import { cleanAiNoteText, cleanLegacyNoteDocument } from '../../shared/note-document.mjs';
@@ -117,22 +117,24 @@ function createImageExtension(token, onRemove) {
     useEffect(() => {
       let live = true,
         blobUrl;
-      fetch(`${API_ROOT}/notes/images/${node.attrs.attachmentId}`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const controller = new AbortController();
+      requestBlob(`notes/images/${node.attrs.attachmentId}`, {
+        token,
+        signal: controller.signal,
+        errorMessage: '图片读取失败',
       })
-        .then(async (response) => {
-          if (!response.ok) throw new Error('图片读取失败');
-          return response.blob();
-        })
         .then((blob) => {
-          blobUrl = URL.createObjectURL(blob);
-          if (live) setUrl(blobUrl);
+          if (live) {
+            blobUrl = URL.createObjectURL(blob);
+            setUrl(blobUrl);
+          }
         })
         .catch((reason) => {
           if (live) setError(reason.message);
         });
       return () => {
         live = false;
+        controller.abort();
         if (blobUrl) URL.revokeObjectURL(blobUrl);
       };
     }, [node.attrs.attachmentId]);
@@ -701,12 +703,11 @@ export default function RichNoteEditor({ token, userId, courseId, chapter, onRea
         )
       )
         throw new Error('其他章节还有未同步草稿，请先打开对应章节保存后导出。');
-      const response = await fetch(
-        `${API_ROOT}/courses/${courseId}/notes/export?format=${format}${all ? '' : `&chapterId=${chapter.id}`}`,
-        { headers: { Authorization: `Bearer ${token}` } },
+      const blob = await requestBlob(
+        `courses/${courseId}/notes/export?format=${format}${all ? '' : `&chapterId=${chapter.id}`}`,
+        { token, errorMessage: '笔记导出失败' },
       );
-      if (!response.ok) throw new Error((await response.json()).message);
-      const url = URL.createObjectURL(await response.blob());
+      const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download = `${all ? '课程' : chapter.title}-学习笔记.${format === 'pdf' ? 'pdf' : 'zip'}`;

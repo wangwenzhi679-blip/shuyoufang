@@ -1,8 +1,8 @@
 import AuthScreen from './AuthScreen.jsx';
-import { requestJson as request } from './api-client.mjs';
+import { requestJson as request, subscribeToUnauthorized } from './api-client.mjs';
 import { applyPreferences } from './account-state.js';
 import AnnouncementBanner from './AnnouncementBanner.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function loadSavedUser() {
   try {
@@ -22,23 +22,26 @@ export function App() {
   const [mode, setMode] = useState('login');
   const [message, setMessage] = useState('');
   const [token, setToken] = useState(localStorage.token || '');
+  const sessionToken = useRef(token);
   const [user, setUser] = useState(loadSavedUser);
   const [dashboard, setDashboard] = useState(null);
   const [Workspace, setWorkspace] = useState(null);
   const [loading, setLoading] = useState(Boolean(localStorage.token));
   const [pendingEmail, setPendingEmail] = useState('');
 
-  const clearSession = (message = '', preserveOtherLogin = false) => {
-    if (!preserveOtherLogin) {
+  const clearSession = (message = '') => {
+    if (localStorage.getItem('token') === sessionToken.current) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
     }
+    sessionToken.current = '';
     sessionStorage.removeItem('math-auth-active-view');
     sessionStorage.removeItem('math-auth-active-course');
     sessionStorage.removeItem('math-auth-active-chapter');
     setToken('');
     setUser(null);
     setDashboard(null);
+    setLoading(false);
     setMode('login');
     setMessage(message);
     sessionStorage.removeItem('math-auth-view-owner');
@@ -46,24 +49,19 @@ export function App() {
     window.history.replaceState({}, '', window.location.pathname);
   };
   const logout = async (mode = 'logout', alreadyRevoked = false, message = '') => {
+    const activeToken = sessionToken.current;
     if (!alreadyRevoked) {
       try {
-        await request('auth/logout', { token, method: 'POST' });
+        await request('auth/logout', { token: activeToken, method: 'POST' });
       } catch (e) {
-        if (e.message !== '请先登录') throw e;
+        if (e.status !== 401) throw e;
       }
     }
-    clearSession(message || (mode === 'switch' ? '请登录其他账号' : ''));
+    if (sessionToken.current === activeToken)
+      clearSession(message || (mode === 'switch' ? '请登录其他账号' : ''));
   };
-  useEffect(() => {
-    const sync = (e) => {
-      if (e.key === 'token' && e.newValue !== token)
-        clearSession('登录状态已变化，请重新登录', Boolean(e.newValue));
-    };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, [token]);
   const updateUser = (value) => {
+    if (sessionToken.current !== token) return;
     setUser(value);
     setDashboard(value);
     localStorage.user = JSON.stringify(value);
@@ -77,30 +75,62 @@ export function App() {
           throw new Error('学习空间加载失败，请刷新页面后重试。');
         }),
       ]);
+      if (sessionToken.current !== activeToken) return;
       setWorkspace(() => AccountWorkspace);
       setDashboard(data);
       setUser(data);
       localStorage.user = JSON.stringify(data);
     } catch (error) {
-      if (error.message === '请先登录') clearSession();
+      if (sessionToken.current !== activeToken) return;
+      if (error.status === 401) clearSession('登录已失效，请重新登录。');
       else setMessage(error.message);
     } finally {
-      setLoading(false);
+      if (sessionToken.current === activeToken) setLoading(false);
     }
   };
   useEffect(() => {
-    if (token) loadDashboard(token);
+    let live = true;
+    let checkingToken = '';
+    const unsubscribe = subscribeToUnauthorized(async (requestToken) => {
+      if (requestToken !== sessionToken.current || checkingToken === requestToken) return;
+      checkingToken = requestToken;
+      // 某些业务接口也会返回 401，以会话接口的响应为准。
+      try {
+        await request('auth/me', { token: requestToken });
+      } catch (error) {
+        if (live && error.status === 401 && sessionToken.current === requestToken)
+          clearSession('登录已失效，请重新登录。');
+      } finally {
+        if (checkingToken === requestToken) checkingToken = '';
+      }
+    });
+    const sync = (event) => {
+      if (event.key === 'token' && sessionToken.current && event.newValue !== sessionToken.current)
+        clearSession('登录状态已变化，请重新登录');
+    };
+    window.addEventListener('storage', sync);
+    if (sessionToken.current) loadDashboard(sessionToken.current);
+    return () => {
+      live = false;
+      unsubscribe();
+      window.removeEventListener('storage', sync);
+    };
   }, []);
+
+  const openSession = async ({ token: newToken, user: signedInUser }) => {
+    sessionToken.current = newToken;
+    localStorage.token = newToken;
+    localStorage.user = JSON.stringify(signedInUser);
+    setToken(newToken);
+    setUser(signedInUser);
+    setMessage('登录成功，正在打开你的学习空间。');
+    await loadDashboard(newToken);
+  };
 
   const submitAuth = async (values) => {
     if (mode === 'login') {
       const data = await request('auth/login', { method: 'POST', body: values });
-      localStorage.token = data.token;
-      localStorage.user = JSON.stringify(data.user);
-      setToken(data.token);
-      setUser(data.user);
-      setMessage('登录成功，正在打开你的学习空间。');
-      await loadDashboard(data.token);
+      await openSession(data);
       return;
     }
     if (mode === 'register') {
@@ -133,12 +163,7 @@ export function App() {
         method: 'POST',
         body: { email: values.email || pendingEmail, code: values.code },
       });
-      localStorage.token = data.token;
-      localStorage.user = JSON.stringify(data.user);
-      setToken(data.token);
-      setUser(data.user);
-      setMessage('登录成功，正在打开你的学习空间。');
-      await loadDashboard(data.token);
+      await openSession(data);
       return;
     }
     if (mode === 'forgot') {

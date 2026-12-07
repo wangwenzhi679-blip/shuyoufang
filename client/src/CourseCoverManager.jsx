@@ -2,7 +2,8 @@ import ImageDialogHeader from './ImageDialogHeader.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ChapterImageLibrary from './ChapterImageLibrary.jsx';
-import CourseCover, { coverApi, coverRequest, notifyCover } from './CourseCover.jsx';
+import CourseCover, { coverRequest, notifyCover } from './CourseCover.jsx';
+import { requestJson } from './api-client.mjs';
 
 function trap(event, ref, onClose) {
   if (event.key === 'Escape') {
@@ -69,12 +70,10 @@ function CoverLibrary({ token, onClose, onChapters }) {
     setError('');
     async function load() {
       try {
-        const response = await fetch(
-          `${coverApi}/course-covers?page=${page}&q=${encodeURIComponent(search)}`,
-          { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal },
+        const result = await requestJson(
+          `course-covers?page=${page}&q=${encodeURIComponent(search)}`,
+          { token, signal: controller.signal, errorMessage: '封面加载失败' },
         );
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || '封面加载失败');
         if (!live) return;
         setData(result);
         setLoading(false);

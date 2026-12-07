@@ -1,4 +1,4 @@
-import { API_ROOT } from './api-base.mjs';
+import { requestBlob, requestJson } from './api-client.mjs';
 import ImageDialogHeader from './ImageDialogHeader.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,14 +12,10 @@ function Thumbnail({ token, item }) {
     const controller = new AbortController();
     setUrl('');
     if (item.has_image && item.image_status === 'done')
-      fetch(
-        `${API_ROOT}/courses/${item.course_id}/chapters/${item.id}/illustration?v=${item.revision}`,
-        { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal },
-      )
-        .then((response) => {
-          if (!response.ok) throw new Error();
-          return response.blob();
-        })
+      requestBlob(`courses/${item.course_id}/chapters/${item.id}/illustration?v=${item.revision}`, {
+        token,
+        signal: controller.signal,
+      })
         .then((blob) => {
           if (live) {
             objectUrl = URL.createObjectURL(blob);
@@ -74,12 +70,10 @@ export default function ChapterImageLibrary({ token, onClose, onCourses }) {
     setError('');
     async function load() {
       try {
-        const response = await fetch(
-          `${API_ROOT}/chapter-illustrations?page=${page}&q=${encodeURIComponent(search)}`,
-          { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal },
+        const result = await requestJson(
+          `chapter-illustrations?page=${page}&q=${encodeURIComponent(search)}`,
+          { token, signal: controller.signal, errorMessage: '加载配图失败' },
         );
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || '加载配图失败');
         if (!live) return;
         setData(result);
         setLoading(false);

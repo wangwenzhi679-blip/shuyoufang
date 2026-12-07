@@ -1,9 +1,8 @@
 import { RenameMaterialModal } from './CourseDialogs.jsx';
-import { requestJson as request } from './api-client.mjs';
+import { requestBlob, requestJson as request } from './api-client.mjs';
 import PaperDialog from './PaperDialog.jsx';
 import { formatDateTime } from './date-format.mjs';
 import { useState } from 'react';
-import { api } from './student-api.mjs';
 import { MaterialImportTasks } from './MaterialImportTasks.jsx';
 
 export function ShelfLibraryModal({
@@ -35,14 +34,11 @@ export function ShelfLibraryModal({
   };
   const downloadFile = async (material) => {
     try {
-      const response = await fetch(`${api}courses/${cId}/materials/${material.id}/file`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const blob = await requestBlob(`courses/${cId}/materials/${material.id}/file`, {
+        token,
+        errorMessage: '无法打开原文件',
       });
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.message || '无法打开原文件');
-      }
-      const url = URL.createObjectURL(await response.blob());
+      const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (reason) {

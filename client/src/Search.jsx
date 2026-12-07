@@ -1,4 +1,4 @@
-import { API_ROOT } from './api-base.mjs';
+import { requestJson } from './api-client.mjs';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './search.css';
 const names = { course: '课程', chapter: '章节', material: '资料', note: '笔记', wrong: '错题' };
@@ -39,12 +39,11 @@ export default function Search({ token, userId, courses, onOpen, onBack }) {
         return;
       }
       try {
-        const r = await fetch(
-          `${API_ROOT}/search?${new URLSearchParams({ q, type, courseId, page })}`,
-          { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal },
-        );
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.message || '搜索失败');
+        const d = await requestJson(`search?${new URLSearchParams({ q, type, courseId, page })}`, {
+          token,
+          signal: controller.signal,
+          errorMessage: '搜索失败',
+        });
         if (live) setData(d);
       } catch (e) {
         if (live && e.name !== 'AbortError') setError(e.message);

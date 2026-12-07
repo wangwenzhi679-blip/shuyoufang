@@ -1,6 +1,7 @@
 import { AddChapterModal, RenameMaterialModal } from './CourseDialogs.jsx';
 import { requestJson as request } from './api-client.mjs';
 import PaperDialog from './PaperDialog.jsx';
+import RecoveryBoundary from './RecoveryBoundary.jsx';
 import { startChapterIllustration } from './ChapterIllustration.jsx';
 import ChapterSourceEditor from './ChapterSourceEditor';
 import { formatDateTime } from './date-format.mjs';
@@ -23,7 +24,15 @@ import { captureLearningReturn, restoreLearningViewport } from './learning-retur
 import { MaterialImportTasks } from './MaterialImportTasks.jsx';
 import { readCourseRoute } from './course-route.mjs';
 
-export function CourseDetail({
+export function CourseDetail(props) {
+  return (
+    <RecoveryBoundary label="课程内容">
+      <CourseContent {...props} />
+    </RecoveryBoundary>
+  );
+}
+
+function CourseContent({
   materialImports,
   onSetChapterProgress,
   token,
@@ -1162,17 +1171,21 @@ export function CourseDetail({
             </div>
           </header>
           <main>
-            <PagedMaterialReader
+            <RecoveryBoundary
               key={`${selectedChapter?.id || 'unassigned'}:${documentPreview.material.id}`}
-              token={token}
-              courseId={courseData.course.id}
-              chapterId={selectedChapter?.id}
-              material={documentPreview.material}
-              title={documentPreview.material.original_name}
-              initialPage={documentPreview.initialPage}
-              bookmarkPosition={documentPreview.bookmarkPosition}
-              originalUrl={documentPreview.url}
-            />
+              label="资料阅读器"
+            >
+              <PagedMaterialReader
+                token={token}
+                courseId={courseData.course.id}
+                chapterId={selectedChapter?.id}
+                material={documentPreview.material}
+                title={documentPreview.material.original_name}
+                initialPage={documentPreview.initialPage}
+                bookmarkPosition={documentPreview.bookmarkPosition}
+                originalUrl={documentPreview.url}
+              />
+            </RecoveryBoundary>
           </main>
         </section>
       )}

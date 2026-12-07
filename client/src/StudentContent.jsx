@@ -1,6 +1,7 @@
 import { requestJson as request } from './api-client.mjs';
 import AssistantReading from './AssistantReading.jsx';
 import AssistantDesk from './AssistantDesk.jsx';
+import RecoveryBoundary from './RecoveryBoundary.jsx';
 
 export function renderInlineMarkdown(text) {
   if (!text) return '';
@@ -33,9 +34,17 @@ export function renderInlineMarkdown(text) {
 }
 
 export function AssistantAnswer({ content }) {
-  return <AssistantReading content={content} />;
+  return (
+    <RecoveryBoundary label="AI 回答">
+      <AssistantReading content={content} />
+    </RecoveryBoundary>
+  );
 }
 
 export function AssistantLanding(props) {
-  return <AssistantDesk {...props} Answer={AssistantAnswer} request={request} />;
+  return (
+    <RecoveryBoundary label="AI 助手">
+      <AssistantDesk {...props} Answer={AssistantAnswer} request={request} />
+    </RecoveryBoundary>
+  );
 }
