@@ -23,7 +23,11 @@ const identifier = (value) => {
   if (!/^[a-z_]+$/i.test(value)) throw new Error('数据表名称不正确');
   return `\`${value}\``;
 };
-const hashFile = async (file) => crypto.createHash('sha256').update(await readFile(file)).digest('hex');
+const hashFile = async (file) =>
+  crypto
+    .createHash('sha256')
+    .update(await readFile(file))
+    .digest('hex');
 const scalar = (value) =>
   value && typeof value === 'object' && value.type === 'Buffer'
     ? Buffer.from(value.data)
@@ -32,15 +36,30 @@ const scalar = (value) =>
       : value;
 // 旧环境中的执行任务不应在云端恢复，以免重新执行或占用任务编号。
 const transientTables = new Set([
-  'material_import_jobs', 'course_generation_jobs', 'learning_plan_jobs', 'note_ai_jobs',
-  'material_preview_repairs', 'course_cover_drafts', 'chapter_image_drafts',
+  'material_import_jobs',
+  'course_generation_jobs',
+  'learning_plan_jobs',
+  'note_ai_jobs',
+  'material_preview_repairs',
+  'course_cover_drafts',
+  'chapter_image_drafts',
 ]);
 // 这些记录的主键没有被其他迁移记录引用，可直接使用云端自增编号。
 const independentIds = new Set([
-  'chapter_summaries', 'course_chapter_drafts', 'study_records',
-  'reading_positions', 'reading_bookmarks', 'note_attachments', 'chapter_question_drafts',
+  'chapter_summaries',
+  'course_chapter_drafts',
+  'study_records',
+  'reading_positions',
+  'reading_bookmarks',
+  'note_attachments',
+  'chapter_question_drafts',
 ]);
-const linkedIds = new Set(['practice_questions', 'practice_attempts', 'wrong_questions', 'review_schedules']);
+const linkedIds = new Set([
+  'practice_questions',
+  'practice_attempts',
+  'wrong_questions',
+  'review_schedules',
+]);
 
 async function normalizeMigrationDates(db, entries) {
   const [columns] = await db.query(
@@ -55,11 +74,11 @@ async function normalizeMigrationDates(db, entries) {
         const value = row[column.COLUMN_NAME];
         if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T.*Z$/.test(value)) continue;
         const instant = Date.parse(value);
-        if (!Number.isFinite(instant)) throw new Error(`日期数据不正确：${entry.name}.${column.COLUMN_NAME}`);
+        if (!Number.isFinite(instant))
+          throw new Error(`日期数据不正确：${entry.name}.${column.COLUMN_NAME}`);
         const local = new Date(instant + 8 * 60 * 60 * 1000).toISOString();
-        row[column.COLUMN_NAME] = column.DATA_TYPE === 'date'
-          ? local.slice(0, 10)
-          : local.slice(0, 19).replace('T', ' ');
+        row[column.COLUMN_NAME] =
+          column.DATA_TYPE === 'date' ? local.slice(0, 10) : local.slice(0, 19).replace('T', ' ');
       }
     }
   }
@@ -70,13 +89,19 @@ const command = (program, args, cwd) =>
     let message = '';
     task.stderr.on('data', (chunk) => (message += chunk));
     task.on('error', reject);
-    task.on('close', (code) => (code === 0 ? resolve() : reject(new Error(message || `${program} 执行失败`))));
+    task.on('close', (code) =>
+      code === 0 ? resolve() : reject(new Error(message || `${program} 执行失败`)),
+    );
   });
 const ids = (values) => [...new Set(values.filter((value) => value != null))];
-const where = (column, values) => ({ sql: values.length ? `${identifier(column)} IN (${values.map(() => '?').join(',')})` : '1=0', values });
+const where = (column, values) => ({
+  sql: values.length ? `${identifier(column)} IN (${values.map(() => '?').join(',')})` : '1=0',
+  values,
+});
 
 async function database() {
-  if (!process.env.MYSQL_USER || !process.env.MYSQL_DATABASE) throw new Error('请先配置 server/.env');
+  if (!process.env.MYSQL_USER || !process.env.MYSQL_DATABASE)
+    throw new Error('请先配置 server/.env');
   return mysql.createConnection({
     host: process.env.MYSQL_HOST || '127.0.0.1',
     user: process.env.MYSQL_USER,
@@ -86,7 +111,10 @@ async function database() {
 }
 
 async function exportRows(db, table, condition) {
-  const [rows] = await db.execute(`SELECT * FROM ${identifier(table)} WHERE ${condition.sql}`, condition.values);
+  const [rows] = await db.execute(
+    `SELECT * FROM ${identifier(table)} WHERE ${condition.sql}`,
+    condition.values,
+  );
   return rows;
 }
 
@@ -127,18 +155,36 @@ async function exportReview() {
     const threads = await get('assistant_threads', userScope);
     const threadIds = ids(threads.map((row) => row.id));
 
-    for (const table of ['learner_profiles', 'user_preferences', 'study_days', 'study_records']) await get(table, userScope);
+    for (const table of ['learner_profiles', 'user_preferences', 'study_days', 'study_records'])
+      await get(table, userScope);
     for (const table of [
-      'course_chapter_drafts', 'course_context_cache', 'course_covers', 'course_cover_drafts',
-      'course_generation_jobs', 'learning_plans', 'learning_plan_jobs', 'learning_progress',
-      'material_import_jobs', 'note_attachments', 'note_ai_jobs', 'reading_bookmarks',
-      'reading_positions', 'practice_attempts', 'practice_in_progress',
-      'chapter_images', 'chapter_notes',
-    ]) await get(table, table === 'note_attachments' ? userScope : courseScope);
+      'course_chapter_drafts',
+      'course_context_cache',
+      'course_covers',
+      'course_cover_drafts',
+      'course_generation_jobs',
+      'learning_plans',
+      'learning_plan_jobs',
+      'learning_progress',
+      'material_import_jobs',
+      'note_attachments',
+      'note_ai_jobs',
+      'reading_bookmarks',
+      'reading_positions',
+      'practice_attempts',
+      'practice_in_progress',
+      'chapter_images',
+      'chapter_notes',
+    ])
+      await get(table, table === 'note_attachments' ? userScope : courseScope);
     await get('review_schedules', userScope);
     for (const table of [
-      'chapter_context_cache', 'chapter_image_drafts', 'chapter_question_drafts', 'chapter_summaries',
-    ]) await get(table, chapterScope);
+      'chapter_context_cache',
+      'chapter_image_drafts',
+      'chapter_question_drafts',
+      'chapter_summaries',
+    ])
+      await get(table, chapterScope);
     await get('chapter_source_corrections', courseScope);
     await get('material_preview_repairs', where('material_id', materialIds));
     await get('wrong_questions', where('question_id', questionIds));
@@ -170,7 +216,8 @@ async function exportReview() {
       await include('previews', row.preview_name, false);
     }
     for (const row of rows.note_attachments || []) await include('images', row.stored_name);
-    for (const row of rows.chapter_images || []) await include('chapterImages', row.filename, false);
+    for (const row of rows.chapter_images || [])
+      await include('chapterImages', row.filename, false);
     for (const row of rows.course_covers || []) await include('covers', row.filename, false);
 
     const manifest = {
@@ -184,7 +231,9 @@ async function exportReview() {
     await writeFile(path.join(work, 'manifest.json'), JSON.stringify(manifest));
     await command('tar', ['-czf', archive, '-C', work, '.'], outputRoot);
     console.log(`迁移包已生成：${archive}`);
-    console.log(`包含 ${courses.length} 门课程、${materials.length} 份资料和 ${files.length} 个关联文件。`);
+    console.log(
+      `包含 ${courses.length} 门课程、${materials.length} 份资料和 ${files.length} 个关联文件。`,
+    );
     console.log('该文件包含私密学习数据，请勿上传 GitHub。');
   } finally {
     await db.end();
@@ -225,21 +274,32 @@ async function insertRowsWithNewIds(db, table, rows, transform = (row) => row) {
 async function importReview(directory) {
   const manifestPath = path.resolve(directory || '');
   const manifest = JSON.parse(await readFile(path.join(manifestPath, 'manifest.json'), 'utf8'));
-  if (manifest.format !== 1 || manifest.kind !== 'shuyoufang-review-migration' || !Array.isArray(manifest.tables))
+  if (
+    manifest.format !== 1 ||
+    manifest.kind !== 'shuyoufang-review-migration' ||
+    !Array.isArray(manifest.tables)
+  )
     throw new Error('迁移包格式不正确');
   manifest.tables = manifest.tables.filter((entry) => !transientTables.has(entry.name));
   const userEntry = manifest.tables.find((entry) => entry.name === 'users');
   if (!userEntry || userEntry.rows.length !== 1 || userEntry.rows[0].account !== manifest.account)
     throw new Error('迁移账号数据不正确');
   for (const file of manifest.files || []) {
-    if (!storage[file.kind] || !/^files\/[a-zA-Z]+\/[^/\\]+$/.test(file.relative) || path.basename(file.name) !== file.name)
+    if (
+      !storage[file.kind] ||
+      !/^files\/[a-zA-Z]+\/[^/\\]+$/.test(file.relative) ||
+      path.basename(file.name) !== file.name
+    )
       throw new Error('迁移包文件不正确');
-    if ((await hashFile(path.join(manifestPath, file.relative))) !== file.sha256) throw new Error('迁移包文件校验失败');
+    if ((await hashFile(path.join(manifestPath, file.relative))) !== file.sha256)
+      throw new Error('迁移包文件校验失败');
   }
   const db = await database();
   const staging = path.join(root, 'storage', `.review-migration-${Date.now()}`);
   try {
-    const [sameAccount] = await db.execute('SELECT id FROM users WHERE account=?', [manifest.account]);
+    const [sameAccount] = await db.execute('SELECT id FROM users WHERE account=?', [
+      manifest.account,
+    ]);
     if (sameAccount.length) throw new Error('云端已存在该评审账号；为防止覆盖，未导入任何数据');
     const [tables] = await db.query('SHOW TABLES');
     const existing = new Set(tables.map((row) => Object.values(row)[0]));
@@ -270,17 +330,48 @@ async function importReview(directory) {
       await copyFile(path.join(manifestPath, file.relative), target);
     }
     const order = [
-      'users', 'learner_profiles', 'user_preferences', 'study_days', 'study_records', 'courses',
-      'course_chapters', 'course_materials', 'course_chapter_drafts', 'course_context_cache',
-      'chapter_context_cache', 'chapter_source_corrections', 'chapter_summaries', 'chapter_question_drafts',
-      'chapter_practices', 'practice_questions', 'practice_attempts', 'practice_in_progress',
-      'wrong_questions', 'review_schedules', 'learning_plans', 'learning_plan_jobs', 'learning_progress',
-      'course_covers', 'course_cover_drafts', 'course_generation_jobs', 'material_import_jobs',
-      'material_preview_repairs', 'chapter_images', 'chapter_image_drafts', 'chapter_notes',
-      'note_attachments', 'note_ai_jobs', 'reading_bookmarks', 'reading_positions',
-      'assistant_threads', 'assistant_messages', 'assistant_practice_drafts',
+      'users',
+      'learner_profiles',
+      'user_preferences',
+      'study_days',
+      'study_records',
+      'courses',
+      'course_chapters',
+      'course_materials',
+      'course_chapter_drafts',
+      'course_context_cache',
+      'chapter_context_cache',
+      'chapter_source_corrections',
+      'chapter_summaries',
+      'chapter_question_drafts',
+      'chapter_practices',
+      'practice_questions',
+      'practice_attempts',
+      'practice_in_progress',
+      'wrong_questions',
+      'review_schedules',
+      'learning_plans',
+      'learning_plan_jobs',
+      'learning_progress',
+      'course_covers',
+      'course_cover_drafts',
+      'course_generation_jobs',
+      'material_import_jobs',
+      'material_preview_repairs',
+      'chapter_images',
+      'chapter_image_drafts',
+      'chapter_notes',
+      'note_attachments',
+      'note_ai_jobs',
+      'reading_bookmarks',
+      'reading_positions',
+      'assistant_threads',
+      'assistant_messages',
+      'assistant_practice_drafts',
     ];
-    const entries = [...manifest.tables].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    const entries = [...manifest.tables].sort(
+      (a, b) => order.indexOf(a.name) - order.indexOf(b.name),
+    );
     const entry = (name) => entries.find((value) => value.name === name)?.rows || [];
     await db.beginTransaction();
     try {
@@ -289,12 +380,21 @@ async function importReview(directory) {
         if (independentIds.has(value.name)) await insertRowsWithNewIds(db, value.name, value.rows);
         else await insertRows(db, value.name, value.rows);
       }
-      const questionIds = await insertRowsWithNewIds(db, 'practice_questions', entry('practice_questions'));
+      const questionIds = await insertRowsWithNewIds(
+        db,
+        'practice_questions',
+        entry('practice_questions'),
+      );
       await insertRowsWithNewIds(db, 'practice_attempts', entry('practice_attempts'));
-      const wrongIds = await insertRowsWithNewIds(db, 'wrong_questions', entry('wrong_questions'), (row) => ({
-        ...row,
-        question_id: questionIds.get(row.question_id) ?? row.question_id,
-      }));
+      const wrongIds = await insertRowsWithNewIds(
+        db,
+        'wrong_questions',
+        entry('wrong_questions'),
+        (row) => ({
+          ...row,
+          question_id: questionIds.get(row.question_id) ?? row.question_id,
+        }),
+      );
       await insertRowsWithNewIds(db, 'review_schedules', entry('review_schedules'), (row) => ({
         ...row,
         source_id: wrongIds.get(row.source_id) ?? row.source_id,
@@ -322,7 +422,10 @@ async function importReview(directory) {
 try {
   if (action === 'export') await exportReview();
   else if (action === 'import') await importReview(process.argv[3]);
-  else throw new Error('用法：node server/review-migration.mjs export 旧评审账号；或 node server/review-migration.mjs import 解压后的迁移目录');
+  else
+    throw new Error(
+      '用法：node server/review-migration.mjs export 旧评审账号；或 node server/review-migration.mjs import 解压后的迁移目录',
+    );
 } catch (error) {
   console.error(`评审迁移未完成：${error.message}`);
   process.exitCode = 1;
