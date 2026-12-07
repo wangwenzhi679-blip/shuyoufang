@@ -54,10 +54,11 @@ export function extractPdfText(
 }
 
 if (!isMainThread) {
-  let document;
+  let loadingTask;
+  let result;
   try {
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-    document = await getDocument({
+    loadingTask = getDocument({
       data: new Uint8Array(await fs.readFile(workerData.filename)),
       isEvalSupported: false,
       disableFontFace: true,
@@ -70,7 +71,8 @@ if (!isMainThread) {
         new URL('./node_modules/pdfjs-dist/standard_fonts/', import.meta.url),
       ).replaceAll('\\', '/'),
       verbosity: 0,
-    }).promise;
+    });
+    const document = await loadingTask.promise;
     const pages = [];
     const numbers =
       workerData.pageNumbers || Array.from({ length: document.numPages }, (_, index) => index + 1);
@@ -99,7 +101,7 @@ if (!isMainThread) {
         reportedAt = Date.now();
       }
     }
-    parentPort.postMessage({ text: workerData.returnPages ? pages : pages.join('\n\n') });
+    result = { text: workerData.returnPages ? pages : pages.join('\n\n') };
   } catch (error) {
     const message =
       error.name === 'PasswordException'
@@ -109,8 +111,9 @@ if (!isMainThread) {
           : error.code === 'ENOENT'
             ? '原 PDF 文件不存在，请重新上传后重试'
             : error.message || 'PDF 无法读取，请检查文件后重试';
-    parentPort.postMessage({ error: message });
+    result = { error: message };
   } finally {
-    await document?.destroy();
+    await loadingTask?.destroy().catch(() => {});
   }
+  parentPort.postMessage(result);
 }
