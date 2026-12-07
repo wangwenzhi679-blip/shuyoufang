@@ -1,7 +1,9 @@
 import { requestJson as request } from './api-client.mjs';
+import { lazy, Suspense } from 'react';
 import AssistantReading from './AssistantReading.jsx';
-import AssistantDesk from './AssistantDesk.jsx';
 import RecoveryBoundary from './RecoveryBoundary.jsx';
+
+const AssistantDesk = lazy(() => import('./AssistantDesk.jsx'));
 
 export function renderInlineMarkdown(text) {
   if (!text) return '';
@@ -43,8 +45,10 @@ export function AssistantAnswer({ content }) {
 
 export function AssistantLanding(props) {
   return (
-    <RecoveryBoundary label="AI 助手">
-      <AssistantDesk {...props} Answer={AssistantAnswer} request={request} />
+    <RecoveryBoundary label="AI 助手" allowReload>
+      <Suspense fallback={<p role="status">正在打开 AI 助手…</p>}>
+        <AssistantDesk {...props} Answer={AssistantAnswer} request={request} />
+      </Suspense>
     </RecoveryBoundary>
   );
 }
