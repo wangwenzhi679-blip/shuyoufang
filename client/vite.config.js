@@ -7,11 +7,6 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             {
-              name: 'editor-vendor',
-              test: /node_modules[\\/]@tiptap|node_modules[\\/]prosemirror/,
-              priority: 20,
-            },
-            {
               name: 'react-vendor',
               test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
               priority: 15,

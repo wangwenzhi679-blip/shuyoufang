@@ -3,7 +3,6 @@ import { requestJson as request } from './api-client.mjs';
 import { applyPreferences } from './account-state.js';
 import AnnouncementBanner from './AnnouncementBanner.jsx';
 import { useEffect, useState } from 'react';
-import { AccountWorkspace } from './AccountWorkspace.jsx';
 
 export function loadSavedUser() {
   try {
@@ -25,6 +24,7 @@ export function App() {
   const [token, setToken] = useState(localStorage.token || '');
   const [user, setUser] = useState(loadSavedUser);
   const [dashboard, setDashboard] = useState(null);
+  const [Workspace, setWorkspace] = useState(null);
   const [loading, setLoading] = useState(Boolean(localStorage.token));
   const [pendingEmail, setPendingEmail] = useState('');
 
@@ -71,7 +71,13 @@ export function App() {
   const loadDashboard = async (activeToken) => {
     setLoading(true);
     try {
-      const data = await request('auth/me', { token: activeToken });
+      const [data, { AccountWorkspace }] = await Promise.all([
+        request('auth/me', { token: activeToken }),
+        import('./AccountWorkspace.jsx').catch(() => {
+          throw new Error('学习空间加载失败，请刷新页面后重试。');
+        }),
+      ]);
+      setWorkspace(() => AccountWorkspace);
       setDashboard(data);
       setUser(data);
       localStorage.user = JSON.stringify(data);
@@ -160,13 +166,13 @@ export function App() {
 
   if (token && loading && !dashboard)
     return (
-      <div className="loading-screen">
+      <div className="loading-screen" role="status">
         <span>Σ</span>
         <p>正在打开学习空间…</p>
       </div>
     );
-  if (user && dashboard)
-    return <AccountWorkspace token={token} user={user} logout={logout} onUser={updateUser} />;
+  if (user && dashboard && Workspace)
+    return <Workspace token={token} user={user} logout={logout} onUser={updateUser} />;
   return (
     <>
       <AnnouncementBanner placement="login" />

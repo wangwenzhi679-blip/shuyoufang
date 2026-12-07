@@ -1,8 +1,9 @@
 import { API_ROOT } from './api-base.mjs';
 import PaperDialog from './PaperDialog.jsx';
-import React, { useEffect, useRef, useState } from 'react';
-import RichNoteEditor from './RichNoteEditor';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { textDocument, appendExcerpt } from '../../shared/note-document.mjs';
+
+const RichNoteEditor = lazy(() => import('./RichNoteEditor.jsx'));
 
 const endpoint = (course, chapter) => `${API_ROOT}/courses/${course}/chapters/${chapter}/note`;
 const draftKey = (user, course, chapter) => `chapter-note:${user}:${course}:${chapter}`;
@@ -25,7 +26,11 @@ function draft(user, course, chapter) {
 }
 
 export function LearningNotes(props) {
-  return <RichNoteEditor {...props} />;
+  return (
+    <Suspense fallback={<p role="status">正在加载笔记编辑器…</p>}>
+      <RichNoteEditor {...props} />
+    </Suspense>
+  );
 }
 
 export function NoteExcerpt({
