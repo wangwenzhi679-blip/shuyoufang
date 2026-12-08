@@ -1,0 +1,143 @@
+/* 全站首屏基础变量、重置与加载/错误兜底样式 */
+:root {
+  --bg-page: #fbf9f5;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f5f2eb;
+  --bg-subtle-warm: #efece6;
+  --text-main: #1c1917;
+  --text-body: #292524;
+  --text-muted: #78716c;
+  --text-light: #a8a29e;
+  --border-warm: #e7e5e4;
+  --border-subtle: #efece6;
+  --border-emphasis: #d6d3d1;
+  --paper: #f6f5f0;
+  --surface: #fdfcf9;
+  --ink: #1c1b19;
+  --ink-soft: #383633;
+  --muted: #726e67;
+  --line: #dedad0;
+  --wash: #eae7de;
+  --accent: #4e6470;
+  --accent-soft: #edf2f5;
+  --seal-red: #a8442f;
+  --seal-bg: #faeee9;
+  --primary: var(--accent, #4e6470);
+  --primary-hover: var(--ink-soft, #383633);
+  --primary-light: var(--accent-soft, #edf2f5);
+  --primary-subtle: #fdf8f3;
+  --dark-ink: #1c1917;
+  --dark-ink-hover: #292524;
+  --success: #166534;
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
+  --danger: #991b1b;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --font-serif:
+    Georgia, 'Songti SC', 'Noto Serif CJK SC', 'STSong', 'Source Han Serif SC', 'SimSun', serif;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  --editorial-title: 'Songti SC', 'STSong', 'Noto Serif SC', 'SimSun', Georgia, serif;
+  --editorial-calligraphy: 'STXingkai', 'Xingkai SC', 'STKaiti', 'KaiTi', 'Songti SC', serif;
+  --editorial-body:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  --shadow-sm: 0 1px 2px 0 rgba(28, 25, 23, 0.04);
+  --shadow-md: 0 4px 16px -2px rgba(28, 25, 23, 0.06), 0 2px 6px -1px rgba(28, 25, 23, 0.04);
+  --shadow-lg: 0 16px 36px -4px rgba(28, 25, 23, 0.08), 0 6px 16px -2px rgba(28, 25, 23, 0.04);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+  font-family: var(--editorial-body) !important;
+  letter-spacing: 0 !important;
+}
+
+body:before {
+  display: none;
+}
+
+.text-button {
+  border: 0;
+  background: none;
+  color: #a2522b;
+  font-size: 14px;
+}
+
+.text-button:hover {
+  text-decoration: underline;
+}
+
+.form-error {
+  margin: 8px 0;
+  color: #b42318;
+  font-size: 14px;
+}
+
+.loading-screen {
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  min-height: 100vh;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.loading-screen span {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin: auto;
+  border-radius: 20px;
+  background: #d8702c;
+  color: #fff;
+  font-size: 40px;
+}
+
+.loading-screen button {
+  justify-self: center;
+  padding: 9px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* 深色模式基础变量 */
+html[data-user-theme='dark'],
+html[data-user-theme='dark'] body {
+  --paper: #161716;
+  --surface: #202220;
+  --ink: #ede9e1;
+  --ink-soft: #c8c5bc;
+  --muted: #9c9991;
+  --line: #353835;
+  --accent: #7a94a6;
+  --accent-soft: #1f272c;
+  --seal-red: #c95c47;
+  --seal-bg: #35211c;
+  --wash: #1b1c1b;
+  color-scheme: dark;
+}

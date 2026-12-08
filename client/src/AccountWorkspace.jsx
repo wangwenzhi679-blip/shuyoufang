@@ -1,3 +1,4 @@
+import './workspace-styles.js';
 import { accountRequest } from './AccountPanel.jsx';
 import { applyPreferences, activePreferences } from './account-state.js';
 import { useEffect, useState } from 'react';

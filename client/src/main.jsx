@@ -2,32 +2,8 @@ import AdminStartup from './AdminStartup.jsx';
 import RecoveryBoundary, { PageLoadError } from './RecoveryBoundary.jsx';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-// 保留原有样式层叠顺序，学生端和管理端的业务代码按入口加载。
-import './auth-field-hints.css';
-import './chapter-image-editor.css';
-import './course-cover.css';
-import './settings-paper.css';
-import './announcements.css';
-import './learning-overview.css';
-import './search.css';
-import './review-rhythm.css';
-import './review-schedules.css';
-import './document-zoom.css';
-import './study-page-hero.css';
-import './learning-plans.css';
-import './style.css';
-import './wrong-question-notes.css';
-import './editorial-theme.css';
-import './account.css';
-import './ink-cover.css';
-import './atelier-theme.css';
-import './home-refinement.css';
-import './course-shelf.css';
-import './course-form.css';
-import './student-dialogs.css';
-import './resource-library.css';
-import './reading-layout.css';
-import './answer-states.css';
+// 仅在首屏加载全局基础样式；登录页、学生工作区和管理端样式按入口拆包加载。
+import './base.css';
 
 const isAdminPage = /^\/admin(?:\/|$)/.test(window.location.pathname);
 const root = createRoot(document.getElementById('root'));

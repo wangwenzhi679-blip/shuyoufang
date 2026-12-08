@@ -71,9 +71,11 @@ export function App() {
     try {
       const [data, { AccountWorkspace }] = await Promise.all([
         request('auth/me', { token: activeToken }),
-        import('./AccountWorkspace.jsx').catch(() => {
-          throw new Error('学习空间加载失败，请刷新页面后重试。');
-        }),
+        import('./workspace-pre-styles.js')
+          .then(() => import('./AccountWorkspace.jsx'))
+          .catch(() => {
+            throw new Error('学习空间加载失败，请刷新页面后重试。');
+          }),
       ]);
       if (sessionToken.current !== activeToken) return;
       setWorkspace(() => AccountWorkspace);
