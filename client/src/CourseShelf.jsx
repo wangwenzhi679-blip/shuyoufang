@@ -164,10 +164,11 @@ function CourseGuide({ onCreate }) {
   );
 }
 
-function CourseImportArtwork() {
+function CourseImportArtwork({ ready }) {
   const image = useRef(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
+    if (!ready || visible) return;
     if (!globalThis.IntersectionObserver) {
       setVisible(true);
       return;
@@ -180,7 +181,7 @@ function CourseImportArtwork() {
     });
     observer.observe(image.current);
     return () => observer.disconnect();
-  }, []);
+  }, [ready, visible]);
 
   return (
     <img
@@ -623,7 +624,7 @@ export default function CourseShelf({
           }}
           onDrop={handleDropFiles}
         >
-          <CourseImportArtwork />
+          <CourseImportArtwork ready={!loading} />
           <h2 id="shelf-import-title">{dragging ? '松开鼠标，收录资料' : '添加一门新课程'}</h2>
           <p>
             {dragging ? '将自动带入文件并预填课程名称' : '收录课本与讲义，或直接将文件拖入此处。'}
