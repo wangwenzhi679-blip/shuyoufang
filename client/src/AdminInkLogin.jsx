@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import './admin-ink-login.css';
+import { DesktopLoginArt, loginArtwork } from './LoginArtwork.jsx';
 
 export default function AdminInkLogin({
   account,
@@ -14,11 +15,27 @@ export default function AdminInkLogin({
   return (
     <main className="admin-login admin-ink-login">
       <div className="admin-ink-art" aria-hidden="true">
-        <img className="admin-art-mountains" src="/assets/ink/mountain-panorama-v1.png" alt="" />
-        <img className="admin-art-studies" src="/assets/ink/studies-wash-v3.png" alt="" />
-        <img className="admin-art-bamboo" src="/assets/ink/bamboo-clean-v2.png" alt="" />
-        <img className="admin-art-cloud" src="/assets/ink/cloud-clean-v2.png" alt="" />
-        <img className="admin-art-plum" src="/assets/ink/plum-clean-v2.png" alt="" />
+        <img className="admin-art-mountains" {...loginArtwork.mountains} decoding="async" alt="" />
+        <img
+          className="admin-art-studies"
+          {...loginArtwork.studies}
+          sizes="(max-width: 800px) 100vw, 59vw"
+          decoding="async"
+          alt=""
+        />
+        <img
+          className="admin-art-bamboo"
+          {...loginArtwork.bamboo}
+          sizes="(max-width: 800px) 44vw, 24vw"
+          decoding="async"
+          alt=""
+        />
+        <DesktopLoginArt
+          className="admin-art-cloud"
+          maxMobileWidth={800}
+          src={loginArtwork.cloud}
+        />
+        <DesktopLoginArt className="admin-art-plum" maxMobileWidth={800} src={loginArtwork.plum} />
       </div>
       <header className="admin-ink-header">
         <div className="admin-ink-brand">

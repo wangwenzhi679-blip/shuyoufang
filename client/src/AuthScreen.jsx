@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import './auth-field-hints.css';
+import { DesktopLoginArt, loginArtwork } from './LoginArtwork.jsx';
 
 const grades = ['初一', '初二', '初三', '高一', '高二', '高三'];
 const authMeta = {
@@ -39,11 +40,23 @@ export default function AuthScreen({
   return (
     <div className="auth-editorial-wrapper auth-refined auth-inkwash-page">
       <div className="auth-ink-background" aria-hidden="true">
-        <img className="ink-rich-mountains" src="/assets/ink/mountain-panorama-v1.png" alt="" />
-        <img className="ink-art-bamboo" src="/assets/ink/bamboo-clean-v2.png" alt="" />
-        <img className="ink-study-ensemble" src="/assets/ink/studies-wash-v3.png" alt="" />
-        <img className="ink-art-cloud" src="/assets/ink/cloud-clean-v2.png" alt="" />
-        <img className="ink-art-plum" src="/assets/ink/plum-clean-v2.png" alt="" />
+        <img className="ink-rich-mountains" {...loginArtwork.mountains} decoding="async" alt="" />
+        <img
+          className="ink-art-bamboo"
+          {...loginArtwork.bamboo}
+          sizes="(max-width: 760px) 44vw, 24vw"
+          decoding="async"
+          alt=""
+        />
+        <img
+          className="ink-study-ensemble"
+          {...loginArtwork.studies}
+          sizes="(max-width: 760px) 100vw, 59vw"
+          decoding="async"
+          alt=""
+        />
+        <DesktopLoginArt className="ink-art-cloud" maxMobileWidth={760} src={loginArtwork.cloud} />
+        <DesktopLoginArt className="ink-art-plum" maxMobileWidth={760} src={loginArtwork.plum} />
       </div>
       <header className="auth-editorial-nav">
         <div className="auth-cover-brand">
