@@ -1,5 +1,5 @@
 import './study-page-hero.css';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import CourseCover from './CourseCover.jsx';
 import { formatDateTime } from './date-format.mjs';
 import './course-shelf.css';
@@ -164,6 +164,37 @@ function CourseGuide({ onCreate }) {
   );
 }
 
+function CourseImportArtwork() {
+  const image = useRef(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!globalThis.IntersectionObserver) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(image.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <img
+      ref={image}
+      className="shelf-import-art"
+      src={visible ? '/assets/ink/course-import-papers-v2-528w.webp' : undefined}
+      width={528}
+      height={352}
+      decoding="async"
+      alt=""
+    />
+  );
+}
+
 const isComplete = (course) =>
   Number(course.chapter_count) > 0 &&
   Number(course.completed_count) >= Number(course.chapter_count);
@@ -266,7 +297,15 @@ export default function CourseShelf({
   return (
     <section className="course-shelf" aria-labelledby="course-shelf-title">
       <header className="shelf-hero">
-        <img src="/assets/ink/course-shelf-scholar-v4.png" alt="" />
+        <img
+          src="/assets/ink/course-shelf-scholar-v4-720w.webp"
+          srcSet="/assets/ink/course-shelf-scholar-v4-720w.webp 720w, /assets/ink/course-shelf-scholar-v4-1440w.webp 1440w"
+          sizes="(max-width: 760px) 75vw, 720px"
+          width={720}
+          height={240}
+          decoding="async"
+          alt=""
+        />
         <div>
           <p className="shelf-kicker">
             我的书架 <span aria-hidden="true">｜</span>
@@ -584,7 +623,7 @@ export default function CourseShelf({
           }}
           onDrop={handleDropFiles}
         >
-          <img className="shelf-import-art" src="/assets/ink/course-import-papers-v2.png" alt="" />
+          <CourseImportArtwork />
           <h2 id="shelf-import-title">{dragging ? '松开鼠标，收录资料' : '添加一门新课程'}</h2>
           <p>
             {dragging ? '将自动带入文件并预填课程名称' : '收录课本与讲义，或直接将文件拖入此处。'}
