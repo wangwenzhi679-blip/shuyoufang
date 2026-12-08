@@ -596,7 +596,7 @@ export default function AccountPanel({
                     <h3 className="settings-section-title">配图管理</h3>
                     <p>课程封面与章节配图。</p>
                     <div className="settings-image-card">
-                      <img src="/assets/ink/landscape-clean-v2.png" alt="" />
+                      <img src="/assets/ink/landscape-clean-v2.webp" alt="" />
                       <button type="button" onClick={() => setImageLibrary(true)}>
                         管理配图 →
                       </button>

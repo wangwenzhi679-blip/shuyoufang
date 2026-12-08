@@ -260,7 +260,7 @@ export default function WrongReview({
           <span className="wr-hero-intro">温故而知新，让每一次回看都有收获。</span>
         </div>
         <div className="wr-hero-art" aria-hidden="true">
-          <img src="/assets/ink/review-notebook-hero-v1.png" alt="" width="2172" height="724" />
+          <img src="/assets/ink/review-notebook-hero-v1.webp" alt="" width="2172" height="724" />
         </div>
       </header>
       {!review && !scheduleId && (
@@ -608,7 +608,7 @@ export default function WrongReview({
               <div className="wr-empty-main">
                 <div className="wr-empty-drawing" aria-hidden="true">
                   <img
-                    src="/assets/ink/review-book-sprout-v1.png"
+                    src="/assets/ink/review-book-sprout-v1.webp"
                     alt=""
                     width="2172"
                     height="724"

@@ -144,7 +144,11 @@ function StudyVignette() {
           <small>学习建议</small>
         </div>
       </div>
-      <img className="scholar-study-book" src="/assets/ink/course-guide-notebook-v2.png" alt="" />
+      <img
+        className="scholar-study-book"
+        src="/assets/ink/course-guide-notebook-v2-720w.webp"
+        alt=""
+      />
       <span className="scholar-study-seal">知行</span>
       <span className="scholar-study-caption">积问成知 · 循思而进</span>
     </div>

@@ -121,7 +121,7 @@ export default function LearningOverview({
           <strong>{study ? study.currentStreak : '—'}</strong>
           <span>天</span>
         </div>
-        <img className="home-scholar-art" src="/assets/ink/home-scholar-v1.png" alt="" />
+        <img className="home-scholar-art" src="/assets/ink/home-scholar-v1.webp" alt="" />
       </header>
       {error && (
         <div className="overview-error" role="alert">

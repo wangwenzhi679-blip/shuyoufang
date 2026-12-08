@@ -363,7 +363,7 @@
   transform: translateX(-50%);
   width: min(100vw - 32px, 1600px);
   height: 90px;
-  background: url('/assets/ink/mountain-panorama-v1.png') center 63% / 100% auto no-repeat;
+  background: url('/assets/ink/mountain-panorama-v1.webp') center 63% / 100% auto no-repeat;
   opacity: 0.09;
   mask-image: linear-gradient(transparent, #000);
 }
@@ -484,7 +484,7 @@
   width: 240px;
   max-width: 100%;
   height: 80px;
-  background: url('/assets/ink/review-book-sprout-v1.png') center / contain no-repeat;
+  background: url('/assets/ink/review-book-sprout-v1.webp') center / contain no-repeat;
   opacity: 0.7;
 }
 .review-garden .schedule-rows article {

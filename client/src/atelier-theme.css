@@ -1951,7 +1951,7 @@ html[data-user-theme='dark'] .student-top-layout {
   height: 52px;
   background:
     linear-gradient(#eeeee688, #eeeee655),
-    url('/assets/ink/mountain-panorama-v1.png') center/cover;
+    url('/assets/ink/mountain-panorama-v1.webp') center/cover;
   border-radius: 4px;
   color: #45584c;
   font: 24px KaiTi;
@@ -3539,7 +3539,7 @@ html[data-user-theme='dark'] .home-scholar-art {
   }
 } /* 最近学习按章节主题匹配已生成的配图。 */
 .student-top-layout .home-reference .reference-activity .reference-thumb {
-  background-image: url('/assets/ink/chapter-concepts-v1.png');
+  background-image: url('/assets/ink/chapter-concepts-v1.webp');
   background-size: 300% 100%;
   background-repeat: no-repeat;
   filter: none !important;

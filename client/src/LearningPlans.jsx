@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CourseCover from './CourseCover.jsx';
 import './learning-plans.css';
+import { pollWhileVisible, keepUnchanged } from './visible-poll.mjs';
 
 const api = (token, path, body, method = 'POST') =>
   requestJson(path, { token, body, method: body ? method : 'GET', errorMessage: '计划操作失败' });
@@ -108,7 +109,7 @@ export function useLearningPlans(token) {
   const reload = () =>
     api(token, 'learning-plans')
       .then((next) => {
-        setData(next);
+        setData((current) => keepUnchanged(current, next));
         setError('');
       })
       .catch((e) => setError(e.message));
@@ -118,18 +119,17 @@ export function useLearningPlans(token) {
       api(token, 'learning-plans')
         .then((next) => {
           if (live) {
-            setData(next);
+            setData((current) => keepUnchanged(current, next));
             setError('');
           }
         })
         .catch((e) => {
           if (live) setError(e.message);
         });
-    load();
-    const timer = setInterval(load, 5000);
+    const stop = pollWhileVisible(load, { interval: 5000 });
     return () => {
       live = false;
-      clearInterval(timer);
+      stop();
     };
   }, [token]);
   return { data, reload, error };
@@ -695,7 +695,7 @@ function PlanCourseBlock({
               </p>
               <img
                 className="plan-note-art"
-                src="/assets/ink/bamboo-clean-v2.png"
+                src="/assets/ink/login-bamboo-v2-768w.webp"
                 alt=""
                 aria-hidden="true"
               />
@@ -1185,7 +1185,7 @@ export default function LearningPlanPanel({
           <p className="plan-hero-sub">日有所学，循序而进。</p>
         </div>
         <div className="plan-hero-art" aria-hidden="true">
-          <img src="/assets/ink/plan-scholar-v4.png" alt="" />
+          <img src="/assets/ink/plan-scholar-v4.webp" alt="" />
         </div>
         <div className="plan-hero-actions">
           <button

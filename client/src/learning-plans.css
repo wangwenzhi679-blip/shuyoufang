@@ -64,7 +64,7 @@
   transform: translateX(-50%);
   width: min(100vw - 24px, 1620px);
   height: 120px;
-  background: url('/assets/ink/mountain-panorama-v1.png') center 68% / 100% auto no-repeat;
+  background: url('/assets/ink/mountain-panorama-v1.webp') center 68% / 100% auto no-repeat;
   opacity: 0.14;
   mask-image: linear-gradient(transparent, #000 55%);
 }
