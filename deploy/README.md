@@ -4,6 +4,8 @@
 
 将 `nginx/shuyoufang-rate-zones.conf` 安装到 `/etc/nginx/conf.d/`。将另外两个配置安装到 `/etc/nginx/snippets/`。在站点的 HTTPS `server` 内加入 `include snippets/shuyoufang-security.conf;`。已有 `add_header` 的子位置需要同时加入 `include snippets/shuyoufang-security-headers.conf;`，以便保留安全响应头。
 
+将 `nginx/shuyoufang-static-performance.conf` 安装到 `/etc/nginx/snippets/`，在同一个 HTTPS `server` 内加入 `include snippets/shuyoufang-static-performance.conf;`。浏览器请求 gzip 时，Nginx 会压缩 `/assets/` 下符合条件的 CSS 和 JavaScript。发布后用真实资源请求检查 `Content-Encoding: gzip` 和 `Vary: Accept-Encoding`。
+
 Nginx 按客户端 IP 分别统计以下请求。
 
 | 请求                       |   平均上限 | 可额外突发 |
