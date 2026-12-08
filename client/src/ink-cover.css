@@ -2435,7 +2435,7 @@
   }
 }
 
-/* 方案 A：舒展桌面端左右版心、轻托左上远岚，并在主标语下补充一行精炼研习副标 */
+/* 舒展桌面端左右版心并轻托左上远岚，保持纯粹水墨留白构图 */
 @media (min-width: 1024px) {
   .auth-inkwash-page.auth-refined {
     padding-left: clamp(56px, 11.5vw, 176px) !important;
@@ -2456,33 +2456,6 @@
   top: -3.5% !important;
   height: 108% !important;
   opacity: 0.5 !important;
-}
-
-.auth-inkwash-page .auth-intro-summary {
-  max-width: 396px !important;
-  margin: 24px 0 0 4px !important;
-  padding-left: 14px !important;
-  border-left: 2px solid rgba(179, 57, 45, 0.34) !important;
-  color: #54584c !important;
-  font:
-    400 14.5px/1.88 'Noto Serif SC',
-    'Songti SC',
-    'STSong',
-    serif !important;
-  letter-spacing: 0.04em !important;
-  text-shadow: 0 1px 8px rgba(250, 250, 244, 0.9) !important;
-}
-
-@media (max-width: 760px) {
-  .auth-inkwash-page .auth-intro-summary {
-    max-width: 300px !important;
-    margin: 14px auto 0 !important;
-    padding-left: 0 !important;
-    border-left: 0 !important;
-    font-size: 13px !important;
-    line-height: 1.75 !important;
-    text-align: center !important;
-  }
 }
 
 @media (max-width: 760px) {
