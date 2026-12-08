@@ -96,7 +96,7 @@ export function registerGenerationJobs(app, db, auth, wrap, run) {
       );
       if (!changed.affectedRows) throw new Error('任务已取消');
     };
-    Promise.resolve()
+    const task = Promise.resolve()
       .then(async () => {
         const [[state]] = await db.execute('SELECT status FROM course_generation_jobs WHERE id=?', [
           id,
@@ -133,6 +133,7 @@ export function registerGenerationJobs(app, db, auth, wrap, run) {
         controllers.delete(id);
         activeCourses.delete(id);
       });
+    app.locals.trackWork?.(task);
     return id;
   };
   app.locals.adminTasks ??= {};

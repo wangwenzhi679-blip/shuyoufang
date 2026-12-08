@@ -100,16 +100,23 @@ export class ChapterImages {
       root = path.resolve('storage/chapter-images'),
       assertCourse = async () => {},
       fetcher = fetch,
+      trackWork = (work) => work,
     } = {},
   ) {
-    Object.assign(this, { db, services, runtime, root, assertCourse, fetcher });
+    Object.assign(this, { db, services, runtime, root, assertCourse, fetcher, trackWork });
     this.config = { ...imageDefaults, apiKey: '', version: 0 };
     this.active = 0;
+    this.stopping = false;
     this.pumping = false;
     this.prompt = imagePrompt;
     this.generateImage = seedreamImage;
     this.management = new ChapterImageEditor(this);
   }
+  stop() {
+    this.stopping = true;
+    clearInterval(this.timer);
+  }
+
   async init() {
     await fs.mkdir(this.root, { recursive: true });
     await this.db.query(
@@ -134,6 +141,7 @@ export class ChapterImages {
     await this.db.query(
       "UPDATE chapter_images SET status='failed',error_text='服务重启，稍后自动重试',retry_at=DATE_ADD(NOW(),INTERVAL 1 MINUTE) WHERE status='running'",
     );
+    if (this.stopping) return;
     this.timer = setInterval(() => this.pump().catch(() => {}), 30000);
     this.timer.unref();
     this.pump().catch(() => {});
@@ -398,20 +406,24 @@ export class ChapterImages {
   }
   async pump() {
     if (
+      this.stopping ||
       this.pumping ||
       !this.config.enabled ||
       !this.config.apiKey ||
       !this.runtime.snapshot().generationEnabled
     )
       return;
+    return this.trackWork(this.runQueue());
+  }
+
+  async runQueue() {
     this.pumping = true;
     try {
-      while (this.active < 2) {
+      while (!this.stopping && this.active < 2) {
         const draft = await this.management.claim();
         if (draft) {
           this.active++;
-          this.management
-            .run(draft)
+          this.trackWork(this.management.run(draft))
             .catch(() => {})
             .finally(() => {
               this.active--;
@@ -419,17 +431,18 @@ export class ChapterImages {
             });
           continue;
         }
+        if (this.stopping) break;
         const [[job]] = await this.db.query(
           "SELECT * FROM chapter_images WHERE (status='queued' OR (status='failed' AND attempts<3 AND retry_at<=NOW())) ORDER BY updated_at LIMIT 1",
         );
-        if (!job) break;
+        if (!job || this.stopping) break;
         const [claim] = await this.db.execute(
           "UPDATE chapter_images SET status='running',attempts=attempts+1 WHERE chapter_id=? AND status=?",
           [job.chapter_id, job.status],
         );
         if (!claim.affectedRows) continue;
         this.active++;
-        this.run(job)
+        this.trackWork(this.run(job))
           .catch(() => {})
           .finally(() => {
             this.active--;

@@ -11,6 +11,7 @@ import { registerAuthRoutes } from './auth-routes.js';
 import { registerAssistantRoutes } from './assistant-routes.js';
 import { registerPracticeRoutes } from './practice-routes.js';
 import { apiErrorHandler, PublicServiceError } from './http-errors.js';
+import { createServiceLifecycle } from './service-lifecycle.js';
 import { registerCourseQueryRoutes } from './course-query-routes.js';
 import { registerMaterialReadingRoutes } from './material-reading-routes.js';
 import { registerChapterGenerationRoutes } from './chapter-generation-routes.js';
@@ -46,11 +47,16 @@ import mysql from 'mysql2/promise';
 import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs';
+import { once } from 'node:events';
 import { OfficeParser } from 'officeparser';
 import { ensureWrongReview, registerWrongReview } from './wrong-review.js';
 import { ensureLearningNotes } from './learning-notes.js';
 
 const app = express();
+app.disable('x-powered-by');
+const lifecycle = createServiceLifecycle();
+const { trackWork } = lifecycle;
+app.locals.trackWork = trackWork;
 const db = mysql.createPool({
   host: process.env.MYSQL_HOST,
   user: process.env.MYSQL_USER,
@@ -60,7 +66,7 @@ const db = mysql.createPool({
   connectionLimit: 10,
 });
 const secret = process.env.JWT_SECRET;
-const serviceSettings = new ServiceSettings(db, secret);
+const serviceSettings = new ServiceSettings(db, secret, { trackWork });
 const userAi = new UserAiContext({
   services: serviceSettings,
   readPreferences: async (userId) => (await readPreferences(db, userId)).preferences,
@@ -70,7 +76,18 @@ app.locals.runtime = runtime;
 
 // Service settings are loaded before the HTTP listener starts.
 
+app.use((_req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN' });
+  next();
+});
 app.use(cors({ origin: process.env.CLIENT_ORIGIN, credentials: true }));
+app.use((_req, res, next) => {
+  if (!lifecycle.stopping) return next();
+  return res
+    .set({ Connection: 'close', 'Cache-Control': 'no-store', 'Retry-After': '5' })
+    .status(503)
+    .json({ message: '服务正在重启，请稍后重试' });
+});
 app.post('/api/courses/:courseId/cover/upload', express.json({ limit: '4.2mb' }));
 app.post('/api/mobile/ask', express.json({ limit: '4.2mb' }));
 app.use(express.json({ limit: '1mb' }));
@@ -90,12 +107,16 @@ const backups = new AdminBackups(db, {
   uploadRoot,
   previewRoot,
   imageRoot: path.resolve('storage', 'note-images'),
+  trackWork,
 });
-const auth = sessionAuth(db, secret);
+const authenticate = sessionAuth(db, secret);
+const auth = (req, res, next) => trackWork(authenticate(req, res, next));
 const asyncRoute = (fn) => (req, res, next) =>
-  Promise.resolve()
-    .then(() => userAi.run(req.user?.sub, () => fn(req, res, next)))
-    .catch(next);
+  trackWork(
+    Promise.resolve()
+      .then(() => userAi.run(req.user?.sub, () => fn(req, res, next)))
+      .catch(next),
+  );
 registerMobileVideos(app, { db, auth, asyncRoute, secret });
 app.get('/api/platform/limits', auth, (req, res) => res.json(runtime.snapshot()));
 app.use((req, res, next) => {
@@ -144,10 +165,12 @@ const { parseId, getOwnedCourse, getCourseMaterials, getOwnedMaterial } = create
   db,
 });
 const chapterImages = new ChapterImages(db, serviceSettings, runtime, {
+  trackWork,
   assertCourse: (...args) => contentControl.assertCourse(...args),
 });
 serviceSettings.chapterImages = chapterImages;
 const courseCovers = new CourseCovers(db, chapterImages, {
+  trackWork,
   assertCourse: (...args) => contentControl.assertCourse(...args),
 });
 app.use((req, res, next) => {
@@ -298,6 +321,7 @@ registerAssistantRoutes(app, {
 });
 
 const assistantSessions = new AssistantSessions(db, {
+  trackWork,
   context: assistantContext,
   ask: askDeepSeek,
   stream: (messages, model, signal, onChunk) =>
@@ -372,6 +396,7 @@ const { summaryGenerate, chaptersSuggest } = registerChapterGenerationRoutes(app
 });
 
 const importJobs = new MaterialImportJobs({
+  trackWork,
   db,
   uploadRoot,
   previewRoot,
@@ -424,7 +449,14 @@ registerGenerationRunner(app, {
 });
 
 app.use(apiErrorHandler);
-ensurePracticeTables()
+
+lifecycle.onStop(() => {
+  importJobs.stop();
+  courseCovers.stop();
+  chapterImages.stop();
+});
+let server;
+const initialized = ensurePracticeTables()
   .then(() => ensureAdmin(db))
   .then(() => ensureUserAccount(db))
   .then(() => serviceSettings.init())
@@ -432,7 +464,7 @@ ensurePracticeTables()
   .then(() => backups.init())
   .then(() => ensureProgress(db))
   .then(() => ensureLearningPlans(db))
-  .then(() => ensureLearningNotes(db))
+  .then(() => ensureLearningNotes(db, lifecycle))
   .then(() => ensureWrongReview(db))
   .then(() => ensureReviewSchedules(db))
   .then(() => ensureReading(db))
@@ -447,8 +479,29 @@ ensurePracticeTables()
   .then(() => chapterImages.init())
   .then(() => courseCovers.init())
   .then(() => importJobs.init())
-  .then(() => app.listen(process.env.PORT || 8005, () => console.log('auth api ready')))
-  .catch((error) => {
-    console.error('无法初始化练习数据表', error);
-    process.exit(1);
+  .then(async () => {
+    if (lifecycle.stopping) return;
+    server = app.listen(Number(process.env.PORT || 8005), process.env.SHUYOUFANG_LISTEN_HOST);
+    await once(server, 'listening');
+    console.log('auth api ready');
   });
+
+initialized.catch((error) => {
+  console.error('服务初始化失败', error);
+  if (!lifecycle.stopping) process.exit(1);
+});
+
+function stopService(signal) {
+  if (lifecycle.stopping) return;
+  console.log(`收到 ${signal}，正在等待请求与后台任务结束`);
+  lifecycle.shutdown({ server, initialized, closeDatabase: () => db.end() }).then(
+    () => console.log('HTTP 服务和数据库连接池已关闭'),
+    (error) => {
+      console.error(error);
+      process.exit(1);
+    },
+  );
+}
+
+process.on('SIGTERM', () => stopService('SIGTERM'));
+process.on('SIGINT', () => stopService('SIGINT'));

@@ -28,11 +28,12 @@ const canonical = (value) =>
 const rowsHash = (rows) =>
   hash(JSON.stringify(rows.map((row) => JSON.stringify(canonical(row))).sort()));
 export class AdminBackups {
-  constructor(db, { root, uploadRoot, imageRoot, previewRoot }) {
+  constructor(db, { root, uploadRoot, imageRoot, previewRoot, trackWork }) {
     this.db = db;
     this.root = path.resolve(root);
     this.roots = { materials: uploadRoot, images: imageRoot, previews: previewRoot };
     this.running = false;
+    this.trackWork = trackWork;
     this.downloads = new Map();
     this.deleting = new Set();
   }
@@ -187,7 +188,7 @@ export class AdminBackups {
         conn?.release();
       }
       res.status(202).json({ id: value });
-      Promise.resolve()
+      const task = Promise.resolve()
         .then(() => (verify ? this.verify(value) : this.create(value)))
         .then(async () => {
           if (verify)
@@ -250,6 +251,7 @@ export class AdminBackups {
         .finally(() => {
           this.running = false;
         });
+      this.trackWork?.(task);
     };
     route('post', '/backups', action(false));
     route('post', '/backups/:id/verify', action(true));

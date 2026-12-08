@@ -94,11 +94,13 @@ export class ServiceSettings {
       env = process.env,
       fetcher = safeAiFetch,
       transport = (options) => nodemailer.createTransport(options),
+      trackWork,
     } = {},
   ) {
     this.db = db;
     this.fetcher = fetcher;
     this.transport = transport;
+    this.trackWork = trackWork;
     this.key = crypto.scryptSync(secret, '数有方服务配置', 32);
     this.states = new Map();
     this.checking = new Set();
@@ -332,13 +334,14 @@ export class ServiceSettings {
   }
   startCheck(kind, input, actor, audit) {
     return new Promise((resolve, reject) => {
-      this.check(kind, input, actor, audit, (id) =>
+      const task = this.check(kind, input, actor, audit, (id) =>
         resolve({ id, status: 'running', summary: '检查已开始，可继续浏览其他页面' }),
       )
         .then((result) => {
           if (!result.id) reject(fail(result.summary, 502));
         })
         .catch(reject);
+      this.trackWork?.(task);
     });
   }
   async check(kind, input, actor, audit, onStarted) {

@@ -35,7 +35,7 @@ export function imageFormat(buffer) {
     return 'webp';
   return null;
 }
-export async function ensureNoteEnhancements(db) {
+export async function ensureNoteEnhancements(db, lifecycle) {
   fs.mkdirSync(imageRoot, { recursive: true });
   const [columns] = await db.query('SHOW COLUMNS FROM chapter_notes');
   for (const [name, type] of [
@@ -91,11 +91,14 @@ export async function ensureNoteEnhancements(db) {
         fs.rmSync(file, { force: true });
     }
   }
-  cleanup().catch((error) => console.error('笔记附件清理失败', error.message));
-  setInterval(
-    () => cleanup().catch((error) => console.error('笔记附件清理失败', error.message)),
-    86400000,
-  ).unref();
+  const runCleanup = () => {
+    if (lifecycle?.stopping) return;
+    const task = cleanup().catch((error) => console.error('笔记附件清理失败', error));
+    lifecycle?.trackWork(task);
+  };
+  runCleanup();
+  const timer = setInterval(runCleanup, 86400000).unref();
+  lifecycle?.onStop(() => clearInterval(timer));
 }
 
 export function registerNoteEnhancements(app, db, auth, asyncRoute, askAi, chapterSource) {
@@ -370,7 +373,7 @@ export function registerNoteEnhancements(app, db, auth, asyncRoute, askAi, chapt
     res.status(202).json({ jobId: Number(created.insertId) });
     const controller = new AbortController();
     controllers.set(Number(created.insertId), controller);
-    (async () => {
+    const task = (async () => {
       try {
         const [[state]] = await db.execute('SELECT status FROM note_ai_jobs WHERE id=?', [
           created.insertId,
@@ -457,7 +460,8 @@ export function registerNoteEnhancements(app, db, auth, asyncRoute, askAi, chapt
       } finally {
         controllers.delete(Number(created.insertId));
       }
-    })();
+    })().catch((error) => console.error('笔记任务状态更新失败', error));
+    app.locals.trackWork?.(task);
   };
 
   app.post([`${route}/organize`, `${route}/generate`], auth, asyncRoute(adminReusableGenerate));

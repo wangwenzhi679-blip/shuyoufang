@@ -145,12 +145,22 @@ export class CourseCovers {
   constructor(
     db,
     manager,
-    { root = path.resolve('storage/course-covers'), assertCourse = manager.assertCourse } = {},
+    {
+      root = path.resolve('storage/course-covers'),
+      assertCourse = manager.assertCourse,
+      trackWork = (work) => work,
+    } = {},
   ) {
-    Object.assign(this, { db, manager, root, assertCourse });
+    Object.assign(this, { db, manager, root, assertCourse, trackWork });
     this.active = 0;
+    this.stopping = false;
     this.pumping = false;
   }
+  stop() {
+    this.stopping = true;
+    clearInterval(this.timer);
+  }
+
   async init() {
     await fs.mkdir(this.root, { recursive: true });
     await this.db.query(`CREATE TABLE IF NOT EXISTS course_covers (
@@ -165,6 +175,7 @@ export class CourseCovers {
     await this.db.execute(
       "UPDATE course_cover_drafts SET status='failed',error_text='服务重启，生成中断，可重新生成' WHERE status='running'",
     );
+    if (this.stopping) return;
     this.timer = setInterval(() => this.pump().catch(() => {}), 5000);
     this.timer.unref();
     this.pump().catch(() => {});
@@ -364,14 +375,18 @@ export class CourseCovers {
     return result.affectedRows ? draft : null;
   }
   async pump() {
-    if (this.pumping) return;
+    if (this.stopping || this.pumping) return;
+    return this.trackWork(this.runQueue());
+  }
+
+  async runQueue() {
     this.pumping = true;
     try {
-      while (this.active < 2) {
+      while (!this.stopping && this.active < 2) {
         const draft = await this.claim();
         if (!draft) break;
         this.active++;
-        this.run(draft)
+        this.trackWork(this.run(draft))
           .catch(() => {})
           .finally(() => {
             this.active--;

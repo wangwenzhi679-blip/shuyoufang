@@ -15,6 +15,7 @@ export class MaterialImportJobs {
     processMaterial,
     normalizeUploadedName,
     getOwnedCourse,
+    trackWork = (work) => work,
   }) {
     Object.assign(this, {
       db,
@@ -24,8 +25,15 @@ export class MaterialImportJobs {
       normalizeUploadedName,
       getOwnedCourse,
     });
+    this.trackWork = trackWork;
     this.busy = false;
+    this.stopping = false;
     this.controllers = new Map();
+  }
+
+  stop() {
+    this.stopping = true;
+    clearInterval(this.timer);
   }
 
   async init() {
@@ -54,13 +62,14 @@ export class MaterialImportJobs {
     await this.db.execute(
       "UPDATE material_import_jobs SET status='queued',progress_percent=0,progress_text='等待继续导入' WHERE status='running'",
     );
+    if (this.stopping) return;
     this.timer = setInterval(() => this.kick(), 1500);
     this.timer.unref();
     this.kick();
   }
 
   kick() {
-    this.run().catch((error) => console.error('资料导入队列暂不可用', error.message));
+    this.trackWork(this.run()).catch((error) => console.error('资料导入队列暂不可用', error));
   }
 
   async enqueue(userId, courseId, files, requestKey) {
@@ -108,14 +117,14 @@ export class MaterialImportJobs {
   }
 
   async run() {
-    if (this.busy) return;
+    if (this.stopping || this.busy) return;
     this.busy = true;
     try {
-      while (true) {
+      while (!this.stopping) {
         const [[job]] = await this.db.execute(
           "SELECT * FROM material_import_jobs WHERE status='queued' ORDER BY id LIMIT 1",
         );
-        if (!job) break;
+        if (!job || this.stopping) break;
         const [claimed] = await this.db.execute(
           "UPDATE material_import_jobs SET status='running',error_text=NULL WHERE id=? AND status='queued'",
           [job.id],
@@ -132,7 +141,7 @@ export class MaterialImportJobs {
     const controller = new AbortController();
     this.controllers.set(job.id, { courseId: job.course_id, controller });
     let checking = false;
-    const watch = setInterval(async () => {
+    const checkStatus = async () => {
       if (checking) return;
       checking = true;
       try {
@@ -147,8 +156,8 @@ export class MaterialImportJobs {
       } finally {
         checking = false;
       }
-    }, 2000);
-    watch.unref();
+    };
+    const watch = setInterval(() => this.trackWork(checkStatus()), 2000).unref();
     let connection;
     let progressUpdates = Promise.resolve();
     const report = (percent, text) => {

@@ -42,7 +42,8 @@ jobs:
       - name: Run independent unit tests
         run: >-
           node --test client/src/*.test.mjs shared/*.test.mjs
-          server/first-admin.test.mjs server/request-schemas.test.mjs server/http-errors.test.mjs
+          server/first-admin.test.mjs server/request-schemas.test.mjs
+          server/http-errors.test.mjs server/service-lifecycle.test.mjs
           server/chapter-slicing.test.mjs server/material-text.test.mjs
           server/course-routes.test.mjs
           server/route-modules.test.mjs

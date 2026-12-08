@@ -199,6 +199,24 @@ test('保存失败回滚全部资料，保留原文件重试并清理临时预�
   await assert.rejects(fs.access(path.join(root, 'preview.pdf')));
 });
 
+test('停止服务时不领取仍在排队的资料导入任务', async () => {
+  const selected = Promise.withResolvers();
+  const statements = [];
+  const db = {
+    execute(sql) {
+      statements.push(sql);
+      return selected.promise;
+    },
+  };
+  const jobs = new MaterialImportJobs({ db });
+  const running = jobs.run();
+  jobs.stop();
+  selected.resolve([[{ id: 11 }]]);
+  await running;
+  assert.equal(statements.length, 1);
+  assert.match(statements[0], /^SELECT .*status='queued'/);
+});
+
 test('重启后未完成导入重新排队', async () => {
   const statements = [];
   const jobs = new MaterialImportJobs({

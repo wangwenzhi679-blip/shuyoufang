@@ -2,7 +2,7 @@ import { ensureStudyDays, recordStudyDay } from './study-activity.js';
 import { z } from 'zod';
 import { registerNoteEnhancements, ensureNoteEnhancements } from './note-enhancements.js';
 
-export async function ensureLearningNotes(db) {
+export async function ensureLearningNotes(db, lifecycle) {
   await ensureStudyDays(db);
   await db.query(`CREATE TABLE IF NOT EXISTS chapter_notes (
     chapter_id BIGINT UNSIGNED PRIMARY KEY, course_id BIGINT UNSIGNED NOT NULL,
@@ -12,7 +12,7 @@ export async function ensureLearningNotes(db) {
     FOREIGN KEY(course_id) REFERENCES courses(id) ON DELETE CASCADE,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   )`);
-  await ensureNoteEnhancements(db);
+  await ensureNoteEnhancements(db, lifecycle);
 }
 
 export function registerLearningNotes(app, db, auth, asyncRoute, askAi, chapterSource) {

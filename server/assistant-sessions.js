@@ -42,7 +42,10 @@ export function parseAssistantAnswer(raw, sources = []) {
 }
 
 export class AssistantSessions {
-  constructor(db, { context, ask, stream, assertCourse, assertModel, runtime, questionSchema }) {
+  constructor(
+    db,
+    { context, ask, stream, assertCourse, assertModel, runtime, questionSchema, trackWork },
+  ) {
     Object.assign(this, {
       db,
       context,
@@ -52,6 +55,7 @@ export class AssistantSessions {
       assertModel,
       runtime,
       questionSchema,
+      trackWork,
     });
     this.controllers = new Map();
     this.partials = new Map();
@@ -102,6 +106,7 @@ export class AssistantSessions {
         this.tasks.delete(task);
       });
     this.tasks.add(task);
+    this.trackWork?.(task);
   }
   async thread(userId, threadId, connection = this.db, lock = false) {
     parse(id, threadId);

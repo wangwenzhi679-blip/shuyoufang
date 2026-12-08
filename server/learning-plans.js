@@ -307,7 +307,7 @@ export function registerLearningPlans(app, db, auth, wrap, askAi) {
     res.status(202).json({ jobId });
     const controller = new AbortController();
     controllers.set(Number(jobId), controller);
-    (async () => {
+    const task = (async () => {
       try {
         const [[state]] = await db.execute('SELECT status FROM learning_plan_jobs WHERE id=?', [
           jobId,
@@ -357,7 +357,8 @@ export function registerLearningPlans(app, db, auth, wrap, askAi) {
       } finally {
         controllers.delete(Number(jobId));
       }
-    })();
+    })().catch((error) => console.error('学习计划任务状态更新失败', error));
+    app.locals.trackWork?.(task);
   };
 
   app.post('/api/learning-plans/generate', auth, wrap(adminReusableGenerate));

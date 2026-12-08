@@ -218,7 +218,7 @@ export function registerAdminContent(
     res.status(202).json({ jobId: id, message: '预览正在后台修复' });
     const name = 'repair-' + crypto.randomUUID() + '.pdf';
     const output = path.join(previewRoot, name);
-    (async () => {
+    const task = (async () => {
       try {
         await repairPreview(original, output, extension);
         const outputStat = await fs.stat(output);
@@ -263,6 +263,7 @@ export function registerAdminContent(
           ['预览修复未完成，旧版本保留；请检查原件或转换服务', id],
         );
       }
-    })().catch(() => {});
+    })().catch((error) => console.error('预览修复任务状态更新失败', error));
+    app.locals.trackWork?.(task);
   });
 }
