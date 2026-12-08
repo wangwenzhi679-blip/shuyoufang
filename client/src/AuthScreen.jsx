@@ -83,6 +83,9 @@ export default function AuthScreen({
               数<br />有<br />方
             </span>
           </h1>
+          <p className="auth-intro-summary">
+            导入课程资料，以原页精读、研习问答、图文笔记与错题复盘，串联每一次自主学习。
+          </p>
         </aside>
         <main className={`auth-form-card auth-${mode} auth-form-ink`}>
           <p className="auth-form-eyebrow">青灯黄卷 · 候君归来</p>
