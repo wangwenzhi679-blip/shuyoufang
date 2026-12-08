@@ -448,7 +448,8 @@ export function registerPracticeRoutes(
         });
         res.status(saved.replayed ? 200 : 201).json(saved);
       } catch (error) {
-        if (error.status) return res.status(error.status).json({ message: error.message });
+        if (error.status >= 400 && error.status < 500)
+          return res.status(error.status).json({ message: error.message });
         throw error;
       }
     }),

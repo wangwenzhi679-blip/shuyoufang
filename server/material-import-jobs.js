@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { insertMaterials } from './material-import.js';
+import { publicErrorMessage } from './http-errors.js';
 
 const decode = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -230,7 +231,7 @@ export class MaterialImportJobs {
             .catch(() => {});
       await this.db.execute(
         "UPDATE material_import_jobs SET status='failed',error_text=?,progress_text='资料导入失败' WHERE id=?",
-        [String(error.message || '资料导入失败').slice(0, 500), job.id],
+        [publicErrorMessage(error, '资料导入失败，请检查资料后重试').slice(0, 500), job.id],
       );
     } finally {
       clearInterval(watch);

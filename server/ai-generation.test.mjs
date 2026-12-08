@@ -55,7 +55,7 @@ test('鉴权额度限流网络错误及取消不重试，持续无效结果有�
         throw new Error('章节无效');
       },
     }),
-    /章节无效/,
+    (error) => error.code === 'AI_INVALID_RESULT' && error.cause?.message === '章节无效',
   );
   assert.equal(calls, 2);
   const controller = new AbortController();

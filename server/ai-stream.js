@@ -1,9 +1,11 @@
+import { PublicServiceError } from './http-errors.js';
+
 const MAX_ANSWER_LENGTH = 60000;
 const responseErrors = {
   401: 'AI 服务鉴权失败',
   429: 'AI 服务请求受限',
 };
-const fail = (message) => Object.assign(new Error(message), { status: 502 });
+const fail = (message) => new PublicServiceError(message, 502);
 
 async function readJsonAnswer(response, onChunk, signal) {
   const data = await response.json();

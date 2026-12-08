@@ -1,4 +1,5 @@
 import { registerGenerationJobs } from './generation-jobs.js';
+import { PublicServiceError } from './http-errors.js';
 
 // 显式注入运行依赖，导入模块本身不会启动服务或连接数据库。
 export function registerGenerationRunner(
@@ -49,8 +50,7 @@ export function registerGenerationRunner(
             response,
           ),
         );
-        if (status >= 400)
-          throw Object.assign(new Error(result?.message || '生成失败'), { status });
+        if (status >= 400) throw new PublicServiceError(result?.message || '生成失败', status);
         return result;
       };
       if (input.kind === 'chapters')
@@ -67,7 +67,7 @@ export function registerGenerationRunner(
         'SELECT title FROM course_chapters WHERE id=? AND course_id=?',
         [input.chapterId, input.courseId],
       );
-      if (!chapters.length) throw new Error('章节已删除');
+      if (!chapters.length) throw new PublicServiceError('章节已删除', 404);
       return invoke(practiceCreate, {
         title: chapters[0].title + '练习',
         questions: generated.questions,

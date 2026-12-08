@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { PublicServiceError } from './http-errors.js';
 
 const executeFile = promisify(execFile);
 const supportedTools = new Set(['pdfinfo', 'pdftoppm']);
@@ -54,11 +55,10 @@ export async function runPdfTool(tool, args, options) {
     return await executeFile(resolvePdfTool(tool), args, options);
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    throw Object.assign(
-      new Error('PDF 阅读工具不可用，请安装 Poppler 或配置 POPPLER_BIN 后重启后端'),
-      {
-        status: 503,
-      },
+    throw new PublicServiceError(
+      'PDF 阅读工具不可用，请安装 Poppler 或配置 POPPLER_BIN 后重启后端',
+      503,
+      { cause: error },
     );
   }
 }

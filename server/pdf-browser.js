@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer';
+import { PublicServiceError } from './http-errors.js';
 
 async function cleanProfile(profile, remainingRetries = 3) {
   try {
@@ -73,9 +74,7 @@ export async function withPdfBrowser(
       }
     }
   }
-  const error = new Error('PDF 导出服务暂时无法启动，请稍后重试；也可以先导出 Markdown');
-  error.status = 503;
-  throw error;
+  throw new PublicServiceError('PDF 导出服务暂时无法启动，请稍后重试；也可以先导出 Markdown', 503);
 }
 
 export async function renderOfficePdf(ast) {

@@ -1,10 +1,11 @@
 import { readChatStream } from './ai-stream.js';
+import { PublicServiceError } from './http-errors.js';
 import crypto from 'node:crypto';
 import { endpoint, safeAiFetch } from './ai-endpoint.js';
 import nodemailer from 'nodemailer';
 import { z } from 'zod';
 
-const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+const fail = (message, status = 400) => new PublicServiceError(message, status);
 const AI_HTTP_MESSAGES = {
   400: 'AI 请求参数不被当前服务接受，请检查模型及配置',
   401: 'AI 服务鉴权失败，请联系管理员检查 API 密钥及服务地址',

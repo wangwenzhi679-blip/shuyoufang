@@ -10,7 +10,7 @@ import { registerReadingAdapters } from './reading-adapters.js';
 import { registerAuthRoutes } from './auth-routes.js';
 import { registerAssistantRoutes } from './assistant-routes.js';
 import { registerPracticeRoutes } from './practice-routes.js';
-import { withAdminHelp } from './error-help.mjs';
+import { apiErrorHandler, PublicServiceError } from './http-errors.js';
 import { registerCourseQueryRoutes } from './course-query-routes.js';
 import { registerMaterialReadingRoutes } from './material-reading-routes.js';
 import { registerChapterGenerationRoutes } from './chapter-generation-routes.js';
@@ -44,7 +44,6 @@ import 'dotenv/config';
 import express from 'express';
 import mysql from 'mysql2/promise';
 import cors from 'cors';
-import multer from 'multer';
 import path from 'node:path';
 import fs from 'node:fs';
 import { OfficeParser } from 'officeparser';
@@ -308,7 +307,7 @@ const assistantSessions = new AssistantSessions(db, {
     if (!accountModels().some((m) => m.id === model))
       throw Object.assign(new Error('该模型已停用，请重新选择'), { status: 400 });
     if (!serviceSettings.configured('ai'))
-      throw Object.assign(new Error('AI 服务尚未配置或已暂停'), { status: 503 });
+      throw new PublicServiceError('AI 服务尚未配置或已暂停', 503);
   },
   runtime,
   questionSchema: questionItemSchema,
@@ -424,27 +423,7 @@ registerGenerationRunner(app, {
   practiceCreate,
 });
 
-app.use((error, req, res, next) => {
-  if (res.headersSent) return next(error);
-  console.error(error);
-  if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE')
-    return res
-      .status(400)
-      .json({ message: `单个文件不能超过 ${req.uploadLimits?.uploadMB || 200}MB` });
-  if (
-    error instanceof multer.MulterError &&
-    ['LIMIT_FILE_COUNT', 'LIMIT_UNEXPECTED_FILE'].includes(error.code)
-  )
-    return res
-      .status(400)
-      .json({ message: `单次最多上传 ${req.uploadLimits?.uploadCount || 5} 个资料文件` });
-  if (req.path.startsWith('/api/admin') && !error.status)
-    return res.status(500).json({ message: withAdminHelp('管理服务暂不可用，请稍后重试') });
-  const message = error.message || '服务器暂时无法处理请求';
-  res
-    .status(error.status || 500)
-    .json({ message: error.status === 401 ? message : withAdminHelp(message) });
-});
+app.use(apiErrorHandler);
 ensurePracticeTables()
   .then(() => ensureAdmin(db))
   .then(() => ensureUserAccount(db))

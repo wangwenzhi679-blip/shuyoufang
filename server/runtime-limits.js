@@ -1,3 +1,5 @@
+import { PublicServiceError } from './http-errors.js';
+
 export const defaults = Object.freeze({
   uploadMB: 200,
   uploadCount: 5,
@@ -65,7 +67,10 @@ export class RuntimeLimits {
   }
   assert(kind) {
     if (!this.config[kind === 'chat' ? 'chatEnabled' : 'generationEnabled'])
-      throw fail(kind === 'chat' ? 'AI 问答已暂停，请稍后再试' : 'AI 生成已暂停，请稍后再试', 503);
+      throw new PublicServiceError(
+        kind === 'chat' ? 'AI 问答已暂停，请稍后再试' : 'AI 生成已暂停，请稍后再试',
+        503,
+      );
   }
   pump() {
     while (this.active < this.config.aiConcurrency && this.queue.length) {

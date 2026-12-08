@@ -1,4 +1,5 @@
 import { withAdminHelp } from './error-help.mjs';
+import { PublicServiceError, publicErrorMessage } from './http-errors.js';
 // Only malformed/truncated output is retryable; auth, quota, network and cancellation are not.
 export async function generateValidated({
   ask,
@@ -52,18 +53,13 @@ export async function generateValidated({
     }
   }
   throw Object.assign(
-    new Error(
-      `${label}校验失败：${failure?.message || '输出不完整'}。请调整要求或检查模型设置后重试`,
-    ),
-    { status: 502, code: 'AI_INVALID_RESULT' },
+    new PublicServiceError(`${label}校验失败，请调整要求或检查模型设置后重试`, 502, {
+      cause: failure,
+    }),
+    { code: 'AI_INVALID_RESULT' },
   );
 }
 
 export function generationError(error, fallback) {
-  return withAdminHelp(
-    ([400, 401, 402, 403, 404, 409, 422, 429, 502, 503].includes(error.status)
-      ? error.message
-      : fallback
-    ).slice(0, 460),
-  );
+  return withAdminHelp(publicErrorMessage(error, fallback).slice(0, 460));
 }

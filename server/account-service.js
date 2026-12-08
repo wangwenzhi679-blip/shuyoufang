@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { PublicServiceError } from './http-errors.js';
 
 // 显式注入运行依赖，导入模块本身不会启动服务或连接数据库。
 export function createAccountService({ secret, db, serviceSettings }) {
@@ -30,11 +31,7 @@ export function createAccountService({ secret, db, serviceSettings }) {
     const mailer = serviceSettings.configured('mail')
       ? serviceSettings.mailTransport(mailConfig)
       : null;
-    if (!mailer) {
-      const error = new Error('邮件服务尚未配置，暂时无法发送验证码');
-      error.status = 503;
-      throw error;
-    }
+    if (!mailer) throw new PublicServiceError('邮件服务尚未配置，暂时无法发送验证码', 503);
     const [recent] = await db.execute(
       'SELECT id FROM email_verification_codes WHERE user_id=? AND purpose=? AND created_at>DATE_SUB(NOW(),INTERVAL 60 SECOND) ORDER BY id DESC LIMIT 1',
       [user.id, purpose],
@@ -63,9 +60,7 @@ export function createAccountService({ secret, db, serviceSettings }) {
       });
     } catch (cause) {
       await db.execute('DELETE FROM email_verification_codes WHERE id=?', [result.insertId]);
-      const error = new Error('邮件发送失败，请检查邮箱或稍后重试');
-      error.status = 502;
-      throw error;
+      throw new PublicServiceError('邮件发送失败，请检查邮箱或稍后重试', 502, { cause });
     } finally {
       mailer.close();
     }

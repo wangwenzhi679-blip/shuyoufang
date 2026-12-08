@@ -4,6 +4,8 @@ import { randomInt } from 'node:crypto';
 import { defaultPreferences, normalizePreferences } from '../shared/account-preferences.mjs';
 import { imageModelOptions } from '../shared/image-models.mjs';
 
+import { PublicServiceError } from './http-errors.js';
+
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 export const preferencesSchema = z
   .object({
@@ -215,7 +217,8 @@ export function registerUserAccount(
         [value.email, req.user.sub],
       );
       if (occupied) throw fail('该邮箱已绑定其他账号', 409);
-      if (!services.configured('mail')) throw fail('邮件服务尚未配置或已暂停', 503);
+      if (!services.configured('mail'))
+        throw new PublicServiceError('邮件服务尚未配置或已暂停', 503);
       const code = String(randomInt(100000, 1000000)),
         hashed = await bcrypt.hash(code, 10);
       const conn = await db.getConnection();
@@ -252,7 +255,7 @@ export function registerUserAccount(
           req.user.sub,
           hashed,
         ]);
-        throw fail('邮件发送失败，请稍后重试', 502);
+        throw new PublicServiceError('邮件发送失败，请稍后重试', 502);
       } finally {
         mailer.close();
       }

@@ -1,7 +1,8 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { validGeneratedQuestions } from './generated-questions.js';
-import { generateValidated } from './ai-generation.js';
+import { generateValidated, generationError } from './ai-generation.js';
+import { PublicServiceError } from './http-errors.js';
 import { assistantSourceContent } from './assistant-page-source.js';
 import { withAdminHelp } from './error-help.mjs';
 
@@ -495,7 +496,7 @@ export class AssistantSessions {
       await this.assertCourse(userId, thread.course_id, true);
       await this.chapter(userId, thread.course_id, thread.chapter_id);
       const parsed = parseAssistantAnswer(raw, sources);
-      if (!parsed.content) throw fail('AI 没有返回回答，请重试', 502);
+      if (!parsed.content) throw new PublicServiceError('AI 没有返回回答，请重试', 502);
       await this.db.execute(
         "UPDATE assistant_messages SET content=?,sources_json=?,followups_json=?,status='completed',active_key=NULL WHERE id=? AND status='running'",
         [
@@ -515,9 +516,7 @@ export class AssistantSessions {
         [
           parseAssistantAnswer(raw).content,
           String(
-            signal.aborted
-              ? '生成已中断，可重新生成'
-              : withAdminHelp(String(error.message || '生成失败').slice(0, 200)),
+            signal.aborted ? '生成已中断，可重新生成' : generationError(error, '生成失败，请重试'),
           ).slice(0, 300),
           messageId,
         ],
@@ -618,13 +617,14 @@ export class AssistantSessions {
             const checked = z
               .object({ questions: z.array(this.questionSchema).length(input.count) })
               .safeParse(value);
-            if (!checked.success) throw fail('AI 返回的题目数量或格式不符合要求，请重新生成', 502);
+            if (!checked.success)
+              throw new PublicServiceError('AI 返回的题目数量或格式不符合要求，请重新生成', 502);
             const parsed = checked.data;
             if (
               parsed.questions.some((q) => !['单选题', '判断题', '简答题'].includes(q.type)) ||
               !validGeneratedQuestions(parsed.questions)
             )
-              throw fail('生成的题目不符合要求，请重试', 502);
+              throw new PublicServiceError('生成的题目不符合要求，请重试', 502);
             return parsed;
           },
         });
@@ -645,7 +645,7 @@ export class AssistantSessions {
                 ? '练习生成已停止'
                 : error instanceof SyntaxError
                   ? withAdminHelp('AI 返回的题目格式无效，请重试')
-                  : withAdminHelp(String(error.message || '练习生成失败').slice(0, 200)),
+                  : generationError(error, '练习生成失败，请重试'),
             ).slice(0, 300),
             draftId,
           ],
