@@ -208,25 +208,6 @@ body:before {
   color: #b42318;
   font-size: 14px;
 }
-.loading-screen {
-  display: grid;
-  place-content: center;
-  gap: 10px;
-  min-height: 100vh;
-  text-align: center;
-  color: #fff;
-  font-weight: 700;
-}
-.loading-screen span {
-  display: grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  margin: auto;
-  border-radius: 20px;
-  background: #d8702c;
-  font-size: 40px;
-}
 .learning-layout {
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);

@@ -96,24 +96,47 @@ body:before {
 .loading-screen {
   display: grid;
   place-content: center;
-  gap: 12px;
+  justify-items: center;
+  gap: 16px;
   min-height: 100vh;
   padding: 24px;
   text-align: center;
-  color: var(--ink);
-  font-weight: 600;
+  color: var(--ink-soft);
+  font-family: var(--editorial-title);
+  font-size: 15px;
+  letter-spacing: 0.08em;
 }
 
-.loading-screen span {
-  display: grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  margin: auto;
-  border-radius: 20px;
-  background: #d8702c;
-  color: #fff;
-  font-size: 40px;
+.loading-screen p {
+  margin: 0;
+}
+
+.loading-screen-logo {
+  display: block;
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  object-fit: contain;
+  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.1);
+  animation: loading-logo-breathe 2s ease-in-out infinite;
+}
+
+@keyframes loading-logo-breathe {
+  0%,
+  100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-screen-logo {
+    animation: none;
+  }
 }
 
 .loading-screen button {

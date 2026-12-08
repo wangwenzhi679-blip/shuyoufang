@@ -194,7 +194,13 @@ export function App() {
   if (token && loading && !dashboard)
     return (
       <div className="loading-screen" role="status">
-        <span>Σ</span>
+        <img
+          className="loading-screen-logo"
+          src="/assets/brand/shuyoufang-icon-192.png"
+          alt="数有方"
+          width="68"
+          height="68"
+        />
         <p>正在打开学习空间…</p>
       </div>
     );
