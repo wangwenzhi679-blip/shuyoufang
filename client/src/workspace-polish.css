@@ -1,0 +1,127 @@
+/* 登录后工作区与管理端质感精修：
+   1. 深色模式 PDF 原页护眼柔光与缩放控件暗底适配
+   2. 保留标题与书卷正文宋体气韵，高频小号 UI 控件与数据表混排无衬线 + 等宽数字
+   3. 宣纸微圆角与浮层轻投影，拉开主内容与弹窗的前后层次 */
+
+/* 1. 深色模式 PDF 原页护眼柔光 */
+html[data-user-theme='dark'] .reading-tracker .original-pdf-page,
+html[data-user-theme='dark'] .reading-tracker .document-scaled-page {
+  filter: brightness(0.86) contrast(0.96) sepia(0.09) !important;
+  border-radius: 3px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  transition: filter 0.2s ease;
+}
+
+html[data-user-theme='dark'] .reading-tracker .original-pdf-page:hover,
+html[data-user-theme='dark'] .reading-tracker .document-scaled-page:hover {
+  filter: brightness(0.92) contrast(0.98) sepia(0.06) !important;
+}
+
+html[data-user-theme='dark'] .reading-tracker .document-zoom {
+  color: var(--muted) !important;
+}
+
+html[data-user-theme='dark'] .reading-tracker .document-zoom-value {
+  background: var(--surface) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+/* 2. 小号 UI 控件、表单与数据表混排无衬线 + 等宽数字 */
+:is(.learning-layout, .admin-app)
+  :is(
+    input,
+    select,
+    textarea,
+    table,
+    th,
+    td,
+    time,
+    .document-zoom,
+    .pdf-page-controls,
+    .admin-table,
+    .admin-filters,
+    .admin-pagination,
+    .account-meta,
+    .plan-muted,
+    .wr-meta,
+    .search-count,
+    .service-muted
+  ) {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.learning-layout, .admin-app)
+  :is(.outline-button, .admin-filters button, .reading-tools button, .pdf-page-controls button) {
+  font-family: var(--font-sans) !important;
+}
+
+/* 3. 宣纸微圆角（克制的 3-4px 裁切柔边）与浮层轻投影 */
+:is(.learning-layout, .admin-app)
+  :is(
+    .outline-button,
+    .course-actions button,
+    .chapter-actions button,
+    .reading-tools button,
+    .pdf-page-controls button,
+    .learning-plans button,
+    .admin-filters button,
+    .admin-filters input,
+    .admin-filters select
+  ) {
+  border-radius: 4px !important;
+}
+
+.workspace
+  :is(
+    .chapter-sections,
+    .reading-state,
+    .chapter-summary-panel,
+    .practice-panel,
+    .reading-side-notes,
+    .plan-card,
+    .plan-today,
+    .wr-list > article,
+    .search-result
+  ) {
+  border-radius: 4px !important;
+}
+
+.modal-backdrop
+  > :is(
+    .record-modal,
+    .library-dialog,
+    .chapter-requirements-modal,
+    .name-editor-modal,
+    .course-form,
+    .material-preview,
+    .question-settings-modal,
+    .account-panel,
+    .paper-dialog
+  ),
+.admin-modal-backdrop > .admin-dialog {
+  border-radius: 8px !important;
+  box-shadow:
+    0 18px 48px -8px rgba(28, 25, 23, 0.16),
+    0 4px 14px -2px rgba(28, 25, 23, 0.08) !important;
+}
+
+html[data-user-theme='dark']
+  .modal-backdrop
+  > :is(
+    .record-modal,
+    .library-dialog,
+    .chapter-requirements-modal,
+    .name-editor-modal,
+    .course-form,
+    .material-preview,
+    .question-settings-modal,
+    .account-panel,
+    .paper-dialog
+  ),
+html[data-user-theme='dark'] .admin-modal-backdrop > .admin-dialog {
+  box-shadow:
+    0 20px 52px -6px rgba(0, 0, 0, 0.45),
+    0 4px 16px -2px rgba(0, 0, 0, 0.3) !important;
+}

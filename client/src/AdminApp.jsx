@@ -27,6 +27,7 @@ import './services.css';
 import AdminInkLogin from './AdminInkLogin.jsx';
 import './admin-refinement.css';
 import './admin-detail-polish.css';
+import './workspace-polish.css';
 
 const pages = {
   overview: '管理首页',
