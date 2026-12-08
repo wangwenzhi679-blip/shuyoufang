@@ -682,8 +682,11 @@
   top: 29%;
   width: 19%;
   height: 15%;
-  opacity: 0.58;
-  mask-image: radial-gradient(ellipse at center, black 32%, transparent 73%);
+  opacity: 0.46;
+  mix-blend-mode: multiply;
+  filter: blur(0.35px);
+  mask-image: radial-gradient(ellipse at center, black 34%, transparent 74%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 34%, transparent 74%);
 }
 .admin-ink-login .admin-ink-art .admin-art-plum {
   right: -2.5%;

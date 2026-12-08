@@ -2362,3 +2362,112 @@
   background: rgba(78, 90, 64, 0.2);
   pointer-events: none;
 }
+
+/* 封面视觉精修：云朵正片叠底去白框、文字可读性、聚焦反馈、三字月份适配与移动端对齐托底 */
+.auth-inkwash-page .auth-ink-background .ink-art-cloud {
+  mix-blend-mode: multiply !important;
+  opacity: 0.44 !important;
+  filter: blur(0.35px) !important;
+  mask-image: radial-gradient(ellipse at center, black 34%, transparent 74%) !important;
+  -webkit-mask-image: radial-gradient(ellipse at center, black 34%, transparent 74%) !important;
+}
+
+.auth-inkwash-page .auth-ink-couplet {
+  left: 43.2% !important;
+  top: 44% !important;
+  color: #45483c !important;
+  text-shadow: 0 0 10px rgba(250, 250, 244, 0.88) !important;
+}
+
+.auth-inkwash-page .auth-form-card.auth-form-ink > form > label {
+  color: #363930 !important;
+  font-weight: 500 !important;
+}
+
+.auth-inkwash-page .auth-form-card.auth-form-ink input,
+.auth-inkwash-page .auth-form-card.auth-form-ink select {
+  border-bottom-color: rgba(65, 69, 57, 0.38) !important;
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease !important;
+}
+
+.auth-inkwash-page .auth-form-card.auth-form-ink input:hover,
+.auth-inkwash-page .auth-form-card.auth-form-ink select:hover {
+  border-bottom-color: rgba(38, 41, 33, 0.6) !important;
+}
+
+.auth-inkwash-page .auth-form-card.auth-form-ink input:focus,
+.auth-inkwash-page .auth-form-card.auth-form-ink select:focus {
+  border-bottom-color: #1f221c !important;
+  box-shadow: 0 1px 0 0 #1f221c !important;
+}
+
+.auth-inkwash-page .auth-field-hint {
+  color: #6b6e62 !important;
+}
+
+.auth-inkwash-page .auth-links button {
+  color: #3d4036 !important;
+  text-shadow: 0 1px 8px rgba(250, 250, 244, 0.95) !important;
+  transition: color 0.18s ease !important;
+}
+
+.auth-inkwash-page .auth-links button:hover {
+  color: #191b16 !important;
+}
+
+.auth-inkwash-page .auth-almanac-card {
+  height: auto !important;
+  min-height: 124px !important;
+}
+
+.auth-inkwash-page .auth-almanac-card .almanac-sub {
+  gap: 2px !important;
+  font-size: 14px !important;
+  line-height: 1.12 !important;
+}
+
+@media (max-width: 760px) {
+  .auth-inkwash-page .auth-introduction.auth-ink-intro {
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+
+  .auth-inkwash-page .auth-motto {
+    text-align: center !important;
+  }
+
+  .auth-inkwash-page .auth-hollow-headline {
+    margin-inline: auto !important;
+    align-items: flex-start !important;
+  }
+
+  .auth-inkwash-page .auth-ink-footer {
+    position: relative !important;
+    padding: 18px 16px 12px !important;
+    border-radius: 14px !important;
+    background: linear-gradient(
+      to bottom,
+      rgba(250, 250, 244, 0.45) 0%,
+      rgba(250, 250, 244, 0.88) 38%,
+      rgba(250, 250, 244, 0.94) 100%
+    ) !important;
+  }
+
+  .auth-inkwash-page .inscription-quote,
+  .auth-inkwash-page .inscription-author {
+    color: #363930 !important;
+  }
+
+  .auth-inkwash-page .auth-paper-signature {
+    position: relative !important;
+    padding: 6px 12px !important;
+    border-radius: 999px !important;
+    background: rgba(250, 250, 244, 0.86) !important;
+    color: #4a4d42 !important;
+  }
+}

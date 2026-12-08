@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import './auth-field-hints.css';
+import './editorial-auth.css';
+import './ink-cover.css';
+import { getAlmanacDisplay } from './almanac.mjs';
 import { DesktopLoginArt, loginArtwork } from './LoginArtwork.jsx';
 
 const grades = ['初一', '初二', '初三', '高一', '高二', '高三'];
@@ -37,6 +40,7 @@ export default function AuthScreen({
               ? ['email']
               : ['email', 'code', 'password', 'confirmPassword'];
   const loginMode = mode === 'login' || mode === 'loginCode';
+  const almanac = getAlmanacDisplay();
   return (
     <div className="auth-editorial-wrapper auth-refined auth-inkwash-page">
       <div className="auth-ink-background" aria-hidden="true">
@@ -154,16 +158,17 @@ export default function AuthScreen({
             </span>
           </span>
         </div>
-        <div className="auth-almanac-card" aria-label="时节签：寒露 十月宜读书">
+        <div className="auth-almanac-card" aria-label={almanac.ariaLabel}>
           <div className="almanac-content">
             <span className="almanac-term">
-              <span>寒</span>
-              <span>露</span>
+              {almanac.termChars.map((char, index) => (
+                <span key={index}>{char}</span>
+              ))}
             </span>
             <span className="almanac-sub">
-              <span>十月</span>
+              <span>{almanac.monthLabel}</span>
               <span className="almanac-dot">·</span>
-              <span>宜读书</span>
+              <span>{almanac.note}</span>
             </span>
           </div>
           <span className="almanac-seal" aria-hidden="true">
