@@ -12,7 +12,7 @@ async function start() {
   if (isAdminPage) root.render(<AdminStartup />);
   try {
     const App = isAdminPage
-      ? (await import('./AdminApp.jsx')).default
+      ? (await import('./AdminEntry.jsx')).default
       : (await import('./StudentApp.jsx')).App;
     root.render(
       <RecoveryBoundary>
