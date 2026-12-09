@@ -1,0 +1,25 @@
+{
+  "name": "数有方 · 研习空间",
+  "short_name": "数有方",
+  "description": "面向个人自主学习的课程学习平台，围绕资料导入、原页阅读、AI 问答、富文本笔记、章节练习、错题复习与学习计划，让每一次研习有迹可循。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#f6f5f0",
+  "icons": [
+    {
+      "src": "/assets/brand/shuyoufang-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/brand/shuyoufang-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

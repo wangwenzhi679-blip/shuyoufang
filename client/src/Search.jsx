@@ -20,7 +20,11 @@ export default function Search({ token, userId, courses, onOpen, onBack }) {
     [loading, setLoading] = useState(false),
     [error, setError] = useState('');
   const area = useRef(null),
+    inputRef = useRef(null),
     restore = useRef(initial.scroll || 0);
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
   useEffect(() => {
     sessionStorage.setItem(
       key,
@@ -85,6 +89,7 @@ export default function Search({ token, userId, courses, onOpen, onBack }) {
       </header>
       <div className="search-controls">
         <input
+          ref={inputRef}
           aria-label="搜索关键词"
           value={q}
           maxLength={100}

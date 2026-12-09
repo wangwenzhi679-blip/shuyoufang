@@ -4,25 +4,33 @@ import { captureLearningReturn } from './learning-return.mjs';
 import { ConfirmModal, NameEditor } from './CourseDialogs.jsx';
 import { MaterialImportTasks, useMaterialImports } from './MaterialImportTasks.jsx';
 import { requestBlob, requestJson as request } from './api-client.mjs';
-import AccountPanel, { AccountEntry } from './AccountPanel.jsx';
+import { AccountEntry } from './AccountEntry.jsx';
 import AnnouncementBanner from './AnnouncementBanner.jsx';
 import { pendingAttempt } from './attempt-request.mjs';
 import LearningOverview from './LearningOverview';
-import Search from './Search';
 import { ReviewSchedulePanel } from './ReviewSchedules';
 import LearningPlanPanel, { useLearningPlans, PlanTaskTray } from './LearningPlans';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import RecoveryBoundary from './RecoveryBoundary.jsx';
 import { NoteTaskTray } from './NoteJobs';
 import CourseShelf from './CourseShelf.jsx';
-import CourseForm from './CourseForm.jsx';
 import { Brand } from './Brand.jsx';
 import { AssistantLanding } from './StudentContent.jsx';
-import { CourseDetail } from './CourseDetail.jsx';
-import { ShelfLibraryModal } from './ShelfLibraryModal.jsx';
 import { pollWhileVisible, keepUnchanged } from './visible-poll.mjs';
+import { formatStudentTitle } from './page-title.mjs';
 
 const WrongReview = lazy(() => import('./WrongReview.jsx'));
+const AccountPanel = lazy(() => import('./AccountPanel.jsx'));
+const Search = lazy(() => import('./Search'));
+const CourseForm = lazy(() => import('./CourseForm.jsx'));
+const CourseDetail = lazy(() =>
+  import('./CourseDetail.jsx').then((module) => ({ default: module.CourseDetail })),
+);
+const ShelfLibraryModal = lazy(() =>
+  import('./ShelfLibraryModal.jsx').then((module) => ({ default: module.ShelfLibraryModal })),
+);
+const isMacPlatform =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '');
 
 export function CourseWorkspace({
   token,
@@ -919,6 +927,25 @@ export function CourseWorkspace({
     setCourses(list.courses);
     await learningPlans.reload();
   };
+
+  useEffect(() => {
+    document.title = formatStudentTitle({
+      activeView,
+      courseTitle: activeCourse?.course?.title,
+    });
+  }, [activeView, activeCourse?.course?.title]);
+
+  useEffect(() => {
+    const onShortcut = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (String(event.key || '').toLowerCase() !== 'k') return;
+      if (accountDialog || creating || nameEditor || shelfLibrary || confirmAction) return;
+      event.preventDefault();
+      showView('search');
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [accountDialog, creating, nameEditor, shelfLibrary, confirmAction, activeView, activeCourse]);
   return (
     <div className="learning-layout student-top-layout">
       <aside className="sidebar student-topbar">
@@ -1020,6 +1047,9 @@ export function CourseWorkspace({
                 <path d="m16 16 4.5 4.5" />
               </svg>
               <span>搜索学习内容</span>
+              <kbd className="search-kbd-hint" aria-hidden="true">
+                {isMacPlatform ? '⌘ K' : 'Ctrl K'}
+              </kbd>
             </button>
           </div>
         )}
@@ -1145,16 +1175,20 @@ export function CourseWorkspace({
           />
         </div>
         {activeView === 'search' ? (
-          <Search
-            token={token}
-            userId={user.id}
-            courses={courses}
-            onOpen={openSearchResult}
-            onBack={() => {
-              if (window.history.state?.searchCanGoBack) window.history.back();
-              else showView('courses');
-            }}
-          />
+          <RecoveryBoundary label="全局搜索" allowReload>
+            <Suspense fallback={<p role="status">正在打开搜索…</p>}>
+              <Search
+                token={token}
+                userId={user.id}
+                courses={courses}
+                onOpen={openSearchResult}
+                onBack={() => {
+                  if (window.history.state?.searchCanGoBack) window.history.back();
+                  else showView('courses');
+                }}
+              />
+            </Suspense>
+          </RecoveryBoundary>
         ) : activeView === 'plans' ? (
           <LearningPlanPanel
             token={token}
@@ -1206,63 +1240,67 @@ export function CourseWorkspace({
         ) : openingCourse && !activeCourse ? (
           <p role="status">正在打开课程…</p>
         ) : activeCourse ? (
-          <CourseDetail
-            materialImports={materialImports}
-            token={token}
-            key={`${activeCourse.course.id}-${courseRouteRevision}-${navigationTarget?.practiceId || ''}-${navigationTarget?.attempt?.id || ''}-${navigationTarget?.chapterId || ''}-${navigationTarget?.tab || ''}`}
-            onSetChapterProgress={setChapterProgress}
-            courseData={activeCourse}
-            navigationTarget={navigationTarget}
-            userId={user.id}
-            onVisitChapter={visitChapter}
-            onChapterPath={updateChapterPath}
-            onSavePracticeProgress={savePracticeProgress}
-            onBack={() => returnToCourseList()}
-            onUpdate={() =>
-              setNameEditor({
-                kind: 'course',
-                courseId: activeCourse.course.id,
-                title: activeCourse.course.title,
-                description: activeCourse.course.description || '',
-              })
-            }
-            onDelete={() => deleteCourse(activeCourse.course)}
-            onAddChapter={addChapter}
-            onEditChapter={(chapter) =>
-              setNameEditor({ kind: 'chapter', chapter, title: chapter.title })
-            }
-            onDeleteChapter={deleteChapter}
-            onMoveChapter={moveChapter}
-            onLoadChapterContent={loadChapterContent}
-            onGenerateChapterSummary={generateChapterSummary}
-            onGeneratePractice={generatePractice}
-            onSavePracticeAttempt={savePracticeAttempt}
-            onDeletePractice={deletePractice}
-            onUploadMaterials={uploadMaterials}
-            onSuggestChapters={suggestChapters}
-            onConfirmDraft={confirmDraft}
-            onPreviewMaterial={previewMaterial}
-            onRenameMaterial={renameMaterial}
-            onDeleteMaterial={deleteMaterial}
-            onOpenMaterialPreview={openMaterialPreview}
-            onOpenMaterialFile={openMaterialFile}
-            onAskAssistant={(course, chapter, excerpt) => {
-              const key = `scholar-assistant:${user.id}`;
-              sessionStorage.setItem(`${key}:course`, String(course.id));
-              sessionStorage.setItem(
-                `${key}:target-chapter:${course.id}`,
-                String(chapter?.id || ''),
-              );
-              if (excerpt)
-                sessionStorage.setItem(
-                  `${key}:new-draft:${course.id}`,
-                  `关于《${chapter?.title || course.title}》中的这段内容：\n> ${excerpt}\n\n请帮我详细讲解一下：`,
-                );
-              showView('assistant', {
-                assistantReturn: { courseId: course.id, title: chapter?.title || course.title },
-              });
-            }}
-          />
+          <RecoveryBoundary key={activeCourse.course.id} label="课程研习" allowReload>
+            <Suspense fallback={<p role="status">正在打开课程…</p>}>
+              <CourseDetail
+                materialImports={materialImports}
+                token={token}
+                key={`${activeCourse.course.id}-${courseRouteRevision}-${navigationTarget?.practiceId || ''}-${navigationTarget?.attempt?.id || ''}-${navigationTarget?.chapterId || ''}-${navigationTarget?.tab || ''}`}
+                onSetChapterProgress={setChapterProgress}
+                courseData={activeCourse}
+                navigationTarget={navigationTarget}
+                userId={user.id}
+                onVisitChapter={visitChapter}
+                onChapterPath={updateChapterPath}
+                onSavePracticeProgress={savePracticeProgress}
+                onBack={() => returnToCourseList()}
+                onUpdate={() =>
+                  setNameEditor({
+                    kind: 'course',
+                    courseId: activeCourse.course.id,
+                    title: activeCourse.course.title,
+                    description: activeCourse.course.description || '',
+                  })
+                }
+                onDelete={() => deleteCourse(activeCourse.course)}
+                onAddChapter={addChapter}
+                onEditChapter={(chapter) =>
+                  setNameEditor({ kind: 'chapter', chapter, title: chapter.title })
+                }
+                onDeleteChapter={deleteChapter}
+                onMoveChapter={moveChapter}
+                onLoadChapterContent={loadChapterContent}
+                onGenerateChapterSummary={generateChapterSummary}
+                onGeneratePractice={generatePractice}
+                onSavePracticeAttempt={savePracticeAttempt}
+                onDeletePractice={deletePractice}
+                onUploadMaterials={uploadMaterials}
+                onSuggestChapters={suggestChapters}
+                onConfirmDraft={confirmDraft}
+                onPreviewMaterial={previewMaterial}
+                onRenameMaterial={renameMaterial}
+                onDeleteMaterial={deleteMaterial}
+                onOpenMaterialPreview={openMaterialPreview}
+                onOpenMaterialFile={openMaterialFile}
+                onAskAssistant={(course, chapter, excerpt) => {
+                  const key = `scholar-assistant:${user.id}`;
+                  sessionStorage.setItem(`${key}:course`, String(course.id));
+                  sessionStorage.setItem(
+                    `${key}:target-chapter:${course.id}`,
+                    String(chapter?.id || ''),
+                  );
+                  if (excerpt)
+                    sessionStorage.setItem(
+                      `${key}:new-draft:${course.id}`,
+                      `关于《${chapter?.title || course.title}》中的这段内容：\n> ${excerpt}\n\n请帮我详细讲解一下：`,
+                    );
+                  showView('assistant', {
+                    assistantReturn: { courseId: course.id, title: chapter?.title || course.title },
+                  });
+                }}
+              />
+            </Suspense>
+          </RecoveryBoundary>
         ) : activeView === 'home' ? (
           <LearningOverview
             token={token}
@@ -1329,26 +1367,30 @@ export function CourseWorkspace({
         )}
       </main>
       {accountDialog && (
-        <AccountPanel
-          {...account}
-          kind={accountDialog}
-          token={token}
-          user={user}
-          onUser={onUser}
-          onPreferences={(value) => onAccount((current) => ({ ...current, ...value }))}
-          onClose={() => setAccountDialog(null)}
-          onLogout={logout}
-          onReload={onReloadAccount}
-        />
+        <Suspense fallback={null}>
+          <AccountPanel
+            {...account}
+            kind={accountDialog}
+            token={token}
+            user={user}
+            onUser={onUser}
+            onPreferences={(value) => onAccount((current) => ({ ...current, ...value }))}
+            onClose={() => setAccountDialog(null)}
+            onLogout={logout}
+            onReload={onReloadAccount}
+          />
+        </Suspense>
       )}
       {creating && (
-        <CourseForm
-          title="添加课程"
-          submitLabel="创建课程"
-          initialFiles={Array.isArray(creating) ? creating : []}
-          onClose={() => setCreating(false)}
-          onSubmit={createCourse}
-        />
+        <Suspense fallback={null}>
+          <CourseForm
+            title="添加课程"
+            submitLabel="创建课程"
+            initialFiles={Array.isArray(creating) ? creating : []}
+            onClose={() => setCreating(false)}
+            onSubmit={createCourse}
+          />
+        </Suspense>
       )}
       {nameEditor && (
         <NameEditor
@@ -1362,21 +1404,23 @@ export function CourseWorkspace({
         />
       )}
       {shelfLibrary && (
-        <ShelfLibraryModal
-          materialImports={materialImports}
-          token={token}
-          courseData={shelfLibrary}
-          onChange={setShelfLibrary}
-          onClose={() => setShelfLibrary(null)}
-          onReloadCourses={loadCourses}
-          onReadMaterial={(material) => {
-            const cId = shelfLibrary.course.id;
-            setShelfLibrary(null);
-            openCourse(cId, { materialId: material.id });
-          }}
-          onConfirmDelete={setConfirmAction}
-          onError={setError}
-        />
+        <Suspense fallback={null}>
+          <ShelfLibraryModal
+            materialImports={materialImports}
+            token={token}
+            courseData={shelfLibrary}
+            onChange={setShelfLibrary}
+            onClose={() => setShelfLibrary(null)}
+            onReloadCourses={loadCourses}
+            onReadMaterial={(material) => {
+              const cId = shelfLibrary.course.id;
+              setShelfLibrary(null);
+              openCourse(cId, { materialId: material.id });
+            }}
+            onConfirmDelete={setConfirmAction}
+            onError={setError}
+          />
+        </Suspense>
       )}
       {confirmAction && (
         <ConfirmModal action={confirmAction} onClose={() => setConfirmAction(null)} />

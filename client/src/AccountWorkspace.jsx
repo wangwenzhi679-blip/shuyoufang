@@ -1,5 +1,5 @@
 import './workspace-styles.js';
-import { accountRequest } from './AccountPanel.jsx';
+import { accountRequest } from './account-api.mjs';
 import { applyPreferences, activePreferences } from './account-state.js';
 import { useEffect, useState } from 'react';
 import { CourseWorkspace } from './CourseWorkspace.jsx';

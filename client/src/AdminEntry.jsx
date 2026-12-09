@@ -5,6 +5,7 @@ import { applyPreferences } from './account-state.js';
 import AdminInkLogin from './AdminInkLogin.jsx';
 import AdminStartup from './AdminStartup.jsx';
 import { requestJson } from './api-client.mjs';
+import { formatAdminTitle } from './page-title.mjs';
 
 const tokenKey = 'math-admin-token';
 const AdminApp = lazy(() => import('./AdminApp.jsx'));
@@ -35,6 +36,10 @@ export default function AdminEntry() {
     },
     [changeToken],
   );
+
+  useEffect(() => {
+    if (!session) document.title = formatAdminTitle();
+  }, [session]);
 
   useEffect(() => {
     const sync = (event) => {

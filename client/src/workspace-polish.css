@@ -125,3 +125,25 @@ html[data-user-theme='dark'] .admin-modal-backdrop > .admin-dialog {
     0 20px 52px -6px rgba(0, 0, 0, 0.45),
     0 4px 16px -2px rgba(0, 0, 0, 0.3) !important;
 }
+
+/* 4. 全局搜索快捷键提示键帽 */
+.workspace-search-entry .search-kbd-hint {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--wash);
+  color: var(--muted);
+  font-family: var(--font-sans) !important;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 760px) {
+  .workspace-search-entry .search-kbd-hint {
+    display: none;
+  }
+}

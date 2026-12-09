@@ -2,6 +2,7 @@ import AuthScreen from './AuthScreen.jsx';
 import { requestJson as request, subscribeToUnauthorized } from './api-client.mjs';
 import { applyPreferences } from './account-state.js';
 import AnnouncementBanner from './AnnouncementBanner.jsx';
+import { DEFAULT_TITLE } from './page-title.mjs';
 import { useEffect, useRef, useState } from 'react';
 
 export function loadSavedUser() {
@@ -189,6 +190,10 @@ export function App() {
     setPendingEmail(email);
     setMessage('验证码已发送，请查看邮箱。');
   };
+
+  useEffect(() => {
+    if (!(user && dashboard && Workspace)) document.title = DEFAULT_TITLE;
+  }, [user, dashboard, Workspace]);
 
   if (token && loading && !dashboard)
     return (

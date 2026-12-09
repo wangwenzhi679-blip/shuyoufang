@@ -613,6 +613,28 @@ function ScopedPagedMaterialReader({
       if (imageUrl) URL.revokeObjectURL(imageUrl);
     };
   }, [token, courseId, material.id, page, loadAttempt]);
+  useEffect(() => {
+    if (original || !count) return undefined;
+    const maxPage = Math.min(count, 2000);
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      )
+        return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setPage((current) => Math.max(1, current - 1));
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        setPage((current) => Math.min(maxPage, current + 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [original, count]);
   const pageImage =
     url && imagePage === page ? (
       <img

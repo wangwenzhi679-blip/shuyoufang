@@ -3,14 +3,17 @@ import AdminUserAction from './AdminUserAction.jsx';
 import { requestJson } from './api-client.mjs';
 import AdminDialog, { AdminDialogClose } from './AdminDialog.jsx';
 import AdminContentDetail from './AdminContentDetail.jsx';
-import AccountPanel, { AccountEntry, accountRequest } from './AccountPanel.jsx';
+import { accountRequest } from './account-api.mjs';
+import { AccountEntry } from './AccountEntry.jsx';
 import { applyPreferences } from './account-state.js';
+import { formatAdminTitle } from './page-title.mjs';
 import AdminBackups from './AdminBackups.jsx';
 import AdminLimits from './AdminLimits.jsx';
 import AdminTaskDetail from './AdminTaskDetail.jsx';
 import AdminContentAction from './AdminContentAction.jsx';
 import AdminPassword from './AdminPassword.jsx';
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+const AccountPanel = lazy(() => import('./AccountPanel.jsx'));
 import { formatDateTime } from './date-format.mjs';
 import './style.css';
 import './editorial-theme.css';
@@ -155,6 +158,9 @@ export default function AdminApp({ token, initialAccount, onSessionEnd }) {
     setAccountDialog(null);
     setModal({ type: 'password' });
   };
+  useEffect(() => {
+    document.title = formatAdminTitle(pages[nav.view]);
+  }, [nav.view]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 3000);
@@ -825,21 +831,23 @@ export default function AdminApp({ token, initialAccount, onSessionEnd }) {
         />
       )}
       {accountDialog && (
-        <AccountPanel
-          admin
-          kind={accountDialog}
-          token={token}
-          user={user}
-          preferences={accountData.preferences}
-          version={accountData.version}
-          models={accountData.models}
-          onUser={setUser}
-          onPreferences={onAccountPreferences}
-          onClose={() => setAccountDialog(null)}
-          onReload={reloadAccount}
-          onPasswordChange={changePassword}
-          onLogout={logout}
-        />
+        <Suspense fallback={null}>
+          <AccountPanel
+            admin
+            kind={accountDialog}
+            token={token}
+            user={user}
+            preferences={accountData.preferences}
+            version={accountData.version}
+            models={accountData.models}
+            onUser={setUser}
+            onPreferences={onAccountPreferences}
+            onClose={() => setAccountDialog(null)}
+            onReload={reloadAccount}
+            onPasswordChange={changePassword}
+            onLogout={logout}
+          />
+        </Suspense>
       )}
       {modal?.type === 'content' && (
         <AdminContentAction
