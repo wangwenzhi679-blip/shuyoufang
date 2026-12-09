@@ -557,6 +557,11 @@ body dialog.student-paper-frame.shelf-help::backdrop {
   background: #20261e57;
   backdrop-filter: blur(5px);
 }
+html[data-user-theme='dark']
+  body
+  :is(.modal-backdrop, .image-editor-backdrop):has(.student-paper-dialog, .student-paper-frame) {
+  background: rgba(10, 12, 10, 0.56) !important;
+}
 html[data-user-theme='dark'] body :is(.student-paper-dialog, .student-paper-frame) {
   --surface: #242722;
   --wash: #1f221e;
@@ -564,6 +569,19 @@ html[data-user-theme='dark'] body :is(.student-paper-dialog, .student-paper-fram
   --muted: #a9ae9f;
   --line: #454b3f;
   --accent: #9cb9a2;
+  background:
+    radial-gradient(ellipse at 0 100%, rgba(156, 185, 162, 0.08), transparent 48%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0.04), transparent), var(--surface) !important;
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.48) !important;
+}
+html[data-user-theme='dark']
+  body
+  .modal-backdrop
+  .student-paper-dialog
+  .student-dialog-header::after {
+  border-color: #db8b78;
+  color: #db8b78;
+  opacity: 0.88;
 }
 html[data-user-theme='dark']
   body
@@ -572,6 +590,11 @@ html[data-user-theme='dark']
   border-color: var(--line) !important;
 }
 @media (prefers-color-scheme: dark) {
+  html[data-user-theme='system']
+    body
+    :is(.modal-backdrop, .image-editor-backdrop):has(.student-paper-dialog, .student-paper-frame) {
+    background: rgba(10, 12, 10, 0.56) !important;
+  }
   html[data-user-theme='system'] body :is(.student-paper-dialog, .student-paper-frame) {
     --surface: #242722;
     --wash: #1f221e;
@@ -579,6 +602,19 @@ html[data-user-theme='dark']
     --muted: #a9ae9f;
     --line: #454b3f;
     --accent: #9cb9a2;
+    background:
+      radial-gradient(ellipse at 0 100%, rgba(156, 185, 162, 0.08), transparent 48%),
+      linear-gradient(115deg, rgba(255, 255, 255, 0.04), transparent), var(--surface) !important;
+    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.48) !important;
+  }
+  html[data-user-theme='system']
+    body
+    .modal-backdrop
+    .student-paper-dialog
+    .student-dialog-header::after {
+    border-color: #db8b78;
+    color: #db8b78;
+    opacity: 0.88;
   }
 }
 @media (max-width: 600px) {

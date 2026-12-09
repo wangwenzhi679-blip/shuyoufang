@@ -147,3 +147,57 @@ html[data-user-theme='dark'] .admin-modal-backdrop > .admin-dialog {
     display: none;
   }
 }
+
+/* 5. 全站弹窗纸页轻落入场动效与暗色遮罩统一 */
+@keyframes dialog-backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-paper-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:is(.modal-backdrop, .image-editor-backdrop, .admin-modal-backdrop) {
+  animation: dialog-backdrop-fade 140ms ease-out both;
+}
+
+:is(.modal-backdrop, .image-editor-backdrop, .admin-modal-backdrop)
+  > :is(
+    .student-paper-dialog,
+    .student-paper-frame,
+    .account-panel,
+    .course-create-dialog,
+    .admin-dialog
+  ) {
+  animation: dialog-paper-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html[data-user-theme='dark'] :is(.account-backdrop, .admin-modal-backdrop) {
+  background: rgba(10, 12, 10, 0.56) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.modal-backdrop, .image-editor-backdrop, .admin-modal-backdrop),
+  :is(.modal-backdrop, .image-editor-backdrop, .admin-modal-backdrop)
+    > :is(
+      .student-paper-dialog,
+      .student-paper-frame,
+      .account-panel,
+      .course-create-dialog,
+      .admin-dialog
+    ) {
+    animation: none !important;
+  }
+}
