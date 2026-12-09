@@ -47,8 +47,7 @@ export default function AdminEntry() {
   useEffect(() => {
     if (!token) return;
     const controller = new AbortController();
-    const isCurrent = () =>
-      !controller.signal.aborted && localStorage.getItem(tokenKey) === token;
+    const isCurrent = () => !controller.signal.aborted && localStorage.getItem(tokenKey) === token;
 
     async function restoreSession() {
       try {
@@ -85,7 +84,9 @@ export default function AdminEntry() {
       localStorage.setItem(tokenKey, result.token);
       changeToken(result.token);
     } catch (error) {
-      setError(error.message === 'Failed to fetch' ? '无法连接后端，请确认服务已启动' : error.message);
+      setError(
+        error.message === 'Failed to fetch' ? '无法连接后端，请确认服务已启动' : error.message,
+      );
     } finally {
       setBusy(false);
     }
