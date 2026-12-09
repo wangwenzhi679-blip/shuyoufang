@@ -1185,7 +1185,7 @@ export default function LearningPlanPanel({
           <p className="plan-hero-sub">日有所学，循序而进。</p>
         </div>
         <div className="plan-hero-art" aria-hidden="true">
-          <img src="/assets/ink/plan-scholar-v4.webp" alt="" />
+          <img src="/assets/ink/plan-scholar-v5.webp" alt="" />
         </div>
         <div className="plan-hero-actions">
           <button
