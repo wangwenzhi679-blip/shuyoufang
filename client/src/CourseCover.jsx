@@ -25,16 +25,22 @@ function useCover(token, courseId, disabled) {
     if (!token || !courseId || disabled) return;
     const controller = new AbortController();
     let loading = false,
-      refreshQueued = false;
+      refreshQueued = false,
+      timer;
     async function load() {
       if (loading) {
         refreshQueued = true;
         return;
       }
       loading = true;
+      clearTimeout(timer);
       try {
         const result = await coverRequest(token, courseId, '', {}, controller.signal);
         if (!controller.signal.aborted) setState(result);
+        if (!controller.signal.aborted && ['queued', 'running'].includes(result.draft_status))
+          timer = setTimeout(() => {
+            if (!document.hidden) load();
+          }, 3000);
       } catch {
         // 请求失败时沿用现有封面或自动排版。
       } finally {
@@ -56,6 +62,7 @@ function useCover(token, courseId, disabled) {
     window.addEventListener('focus', refresh);
     return () => {
       controller.abort();
+      clearTimeout(timer);
       window.removeEventListener('course-cover-changed', changed);
       window.removeEventListener('focus', refresh);
     };
@@ -138,7 +145,7 @@ export default function CourseCover({
   const image = imageUrl || url;
   return (
     <span
-      className={`sf-course-cover ${image ? 'sf-cover-image' : ''} sf-cover-tone-${hash % 4} ${className}`}
+      className={`sf-course-cover ${image ? 'sf-cover-image' : ''} ${state?.source === 'pdf' ? 'sf-cover-original' : ''} sf-cover-tone-${hash % 4} ${className}`}
       aria-hidden="true"
     >
       {image ? (

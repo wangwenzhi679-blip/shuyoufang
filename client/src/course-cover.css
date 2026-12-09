@@ -20,6 +20,10 @@
   box-shadow: 2px 3px 5px #293a2212;
   font-family: var(--atelier-serif, serif);
 }
+.sf-course-cover.sf-cover-original > .sf-cover-art {
+  object-fit: contain;
+  background: #fff;
+}
 .sf-cover-tone-1 {
   --book-paper: #ece4d2;
   --book-ink: #715d42;

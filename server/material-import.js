@@ -1,8 +1,9 @@
-export async function saveMaterials(db, courseId, parsedFiles) {
+export async function saveMaterials(db, courseId, parsedFiles, afterInsert) {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
     const materials = await insertMaterials(connection, courseId, parsedFiles);
+    await afterInsert?.(connection, materials);
     await connection.commit();
     return materials;
   } catch (error) {

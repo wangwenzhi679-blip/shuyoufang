@@ -148,10 +148,11 @@ export class CourseCovers {
     {
       root = path.resolve('storage/course-covers'),
       assertCourse = manager.assertCourse,
+      readPdfCover,
       trackWork = (work) => work,
     } = {},
   ) {
-    Object.assign(this, { db, manager, root, assertCourse, trackWork });
+    Object.assign(this, { db, manager, root, assertCourse, readPdfCover, trackWork });
     this.active = 0;
     this.stopping = false;
     this.pumping = false;
@@ -172,8 +173,18 @@ export class CourseCovers {
    status VARCHAR(16) NOT NULL DEFAULT 'queued',filename VARCHAR(90) NULL,error_text VARCHAR(200) NOT NULL DEFAULT '',
    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
    FOREIGN KEY(course_id) REFERENCES courses(id) ON DELETE CASCADE,INDEX cover_draft_jobs(status,id))`);
+    const [columns] = await this.db.query(
+      "SHOW COLUMNS FROM course_cover_drafts LIKE 'import_material_id'",
+    );
+    if (!columns.length)
+      await this.db.query(
+        'ALTER TABLE course_cover_drafts ADD COLUMN import_material_id BIGINT UNSIGNED NULL',
+      );
     await this.db.execute(
-      "UPDATE course_cover_drafts SET status='failed',error_text='服务重启，生成中断，可重新生成' WHERE status='running'",
+      "UPDATE course_cover_drafts SET status='failed',error_text='服务重启，生成中断，可重新生成' WHERE status='running' AND import_material_id IS NULL",
+    );
+    await this.db.execute(
+      "UPDATE course_cover_drafts SET status='queued',error_text='' WHERE status='running' AND import_material_id IS NOT NULL",
     );
     if (this.stopping) return;
     this.timer = setInterval(() => this.pump().catch(() => {}), 5000);
@@ -374,6 +385,76 @@ export class CourseCovers {
     );
     return result.affectedRows ? draft : null;
   }
+  async enqueueImported(connection, userId, courseId, materials) {
+    if (!this.readPdfCover) return;
+    const material = materials.find((item) => /\.pdf$/i.test(item.original_name || ''));
+    if (!material) return;
+    // Serialize against manual cover changes and concurrent imports. Only an untouched cover is automatic.
+    const course = await this.course(courseId, userId, connection, true);
+    const current = await this.current(course.id, connection);
+    if (current.filename || Number(current.version) !== 0) return;
+    const [[existing]] = await connection.execute(
+      'SELECT id FROM course_cover_drafts WHERE course_id=? LIMIT 1',
+      [course.id],
+    );
+    if (existing) return;
+    await connection.execute(
+      'INSERT INTO course_cover_drafts(course_id,content_hash,base_revision,base_version,instructions,import_material_id) VALUES(?,?,?,?,?,?)',
+      [course.id, titleHash(course), '', 0, '', material.id],
+    );
+  }
+  async publishImported(draft, image, source) {
+    await validateCoverImage(image.buffer, image.extension, { maxBytes: 18 * 1024 * 1024 });
+    const connection = await this.db.getConnection();
+    let saved;
+    try {
+      await connection.beginTransaction();
+      const course = await this.course(draft.course_id, undefined, connection, true);
+      const current = await this.current(course.id, connection);
+      const [[pending]] = await connection.execute(
+        'SELECT status FROM course_cover_drafts WHERE id=?',
+        [draft.id],
+      );
+      if (pending?.status !== 'running') throw fail('封面生成已取消');
+      if (
+        titleHash(course) !== draft.content_hash ||
+        Number(current.version) !== Number(draft.base_version) ||
+        (current.filename || '') !== draft.base_revision
+      )
+        throw fail('课程或封面已改变，已保留当前封面', 409);
+      const [[material]] = await connection.execute(
+        'SELECT id FROM course_materials WHERE id=? AND course_id=?',
+        [draft.import_material_id, course.id],
+      );
+      if (!material) throw fail('导入资料已删除，已停止设置封面', 409);
+      saved = crypto.randomUUID() + '.' + image.extension;
+      await fs.writeFile(path.join(this.root, saved), image.buffer, { flag: 'wx' });
+      await connection.execute(
+        'INSERT INTO course_covers(course_id,source,filename,version) VALUES(?,?,?,1) ON DUPLICATE KEY UPDATE source=VALUES(source),filename=VALUES(filename),version=version+1',
+        [course.id, source, saved],
+      );
+      await connection.execute(
+        "UPDATE course_cover_drafts SET status='adopted',filename=NULL,error_text='' WHERE id=? AND status='running'",
+        [draft.id],
+      );
+      await this.audit(
+        connection,
+        { sub: course.user_id },
+        'cover_adopt',
+        course.id,
+        source === 'pdf'
+          ? '智能判断后采用 PDF 首页作为课程封面'
+          : 'PDF 首页不适合作为封面，自动采用 AI 生成封面',
+      );
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      if (saved) await fs.unlink(path.join(this.root, saved)).catch(() => {});
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
   async pump() {
     if (this.stopping || this.pumping) return;
     return this.trackWork(this.runQueue());
@@ -406,6 +487,24 @@ export class CourseCovers {
       const course = await this.course(draft.course_id);
       if (titleHash(course) !== draft.content_hash)
         throw fail('课程名称已变化，请按新主题重新生成');
+      if (draft.import_material_id) {
+        if (!this.readPdfCover) throw fail('PDF 封面判断服务尚未配置');
+        if (!this.manager.runtime.snapshot().generationEnabled) throw fail('AI 生成已暂停');
+        const [[pending]] = await this.db.execute(
+          'SELECT status FROM course_cover_drafts WHERE id=?',
+          [draft.id],
+        );
+        if (pending?.status !== 'running') throw fail('封面生成已取消');
+        const image = await this.readPdfCover({
+          course,
+          materialId: draft.import_material_id,
+          signal: AbortSignal.timeout(90000),
+        });
+        if (image) {
+          await this.publishImported(draft, image, 'pdf');
+          return;
+        }
+      }
       this.configured();
       const signal = AbortSignal.timeout(120000);
       const image = await m.runtime.run(async () => {
@@ -436,6 +535,13 @@ export class CourseCovers {
             [draft.id],
           );
           if (running?.status !== 'running') throw fail('封面生成已取消');
+          if (draft.import_material_id) {
+            const [[material]] = await con.execute(
+              'SELECT id FROM course_materials WHERE id=? AND course_id=?',
+              [draft.import_material_id, current.id],
+            );
+            if (!material) throw fail('导入资料已删除，已停止生成封面', 409);
+          }
           if (titleHash(current) !== draft.content_hash)
             throw fail('课程名称已变化，请按新主题重新生成');
           this.configured();
@@ -464,6 +570,10 @@ export class CourseCovers {
         if (result.error) throw result.error;
         return result.value;
       }, signal);
+      if (draft.import_material_id) {
+        await this.publishImported(draft, image, 'ai');
+        return;
+      }
       await validateCoverImage(image.buffer, image.extension, { maxBytes: 18 * 1024 * 1024 });
       const latest = await this.course(draft.course_id);
       if (titleHash(latest) !== draft.content_hash)

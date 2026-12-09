@@ -527,3 +527,104 @@ test('课程封面按学习者保存的生图模型调用供应商', { timeout: 
     assert.deepEqual(s.models, ['doubao-seedream-4-5-251128']);
   }),
 );
+
+test(
+  'PDF 导入持久化封面任务：先判断首页，只在不适用时生图，完成后自动采用',
+  { timeout: 20000 },
+  async () => {
+    for (const suitable of [true, false])
+      await fixture(async (s) => {
+        const [inserted] = await s.pool.execute(
+          'INSERT INTO course_materials(course_id,original_name,stored_name,mime_type,size_bytes,extracted_text) VALUES(?,?,?,?,?,?)',
+          [s.cid, '课本.pdf', 'cover-test.pdf', 'application/pdf', 10, ''],
+        );
+        const materialId = inserted.insertId;
+        let judgments = 0;
+        s.covers.readPdfCover = async (input) => {
+          judgments++;
+          assert.equal(input.materialId, materialId);
+          assert.equal(input.course.user_id, s.uid);
+          return suitable ? { buffer: png, extension: 'png' } : null;
+        };
+        const connection = await s.db.getConnection();
+        try {
+          await connection.beginTransaction();
+          await s.covers.enqueueImported(connection, s.uid, s.cid, [
+            { id: materialId, original_name: '课本.pdf' },
+          ]);
+          await connection.commit();
+        } finally {
+          connection.release();
+        }
+        // A second upload cannot create a second automatic cover job.
+        const second = await s.db.getConnection();
+        try {
+          await second.beginTransaction();
+          await s.covers.enqueueImported(second, s.uid, s.cid, [
+            { id: materialId, original_name: '课本.pdf' },
+          ]);
+          await second.commit();
+        } finally {
+          second.release();
+        }
+        const [[count]] = await s.db.execute(
+          'SELECT COUNT(*) total FROM course_cover_drafts WHERE course_id=?',
+          [s.cid],
+        );
+        assert.equal(Number(count.total), 1);
+        await s.covers.pump();
+        await wait(async () => (await s.covers.state(s.cid, s.uid)).has_image);
+        const state = await s.covers.state(s.cid, s.uid);
+        assert.equal(state.source, suitable ? 'pdf' : 'ai');
+        assert.equal(state.draft_status, 'adopted');
+        assert.equal(judgments, 1);
+        assert.equal(s.calls, suitable ? 0 : 1);
+        assert((await s.covers.file(s.cid, s.uid)).buffer.equals(png));
+      });
+  },
+);
+
+test('PDF 判断在途手动换封面，自动任务不得覆盖，服务重启恢复自动队列', { timeout: 20000 }, () =>
+  fixture(async (s) => {
+    const [material] = await s.pool.execute(
+      'INSERT INTO course_materials(course_id,original_name,stored_name,mime_type,size_bytes,extracted_text) VALUES(?,?,?,?,?,?)',
+      [s.cid, '课本.pdf', 'cover-conflict.pdf', 'application/pdf', 10, ''],
+    );
+    const pending = gate();
+    let started = false;
+    s.covers.readPdfCover = async () => {
+      started = true;
+      await pending.promise;
+      return { buffer: png, extension: 'png' };
+    };
+    const connection = await s.db.getConnection();
+    try {
+      await connection.beginTransaction();
+      await s.covers.enqueueImported(connection, s.uid, s.cid, [
+        { id: material.insertId, original_name: '课本.pdf' },
+      ]);
+      await connection.commit();
+    } finally {
+      connection.release();
+    }
+    const [[job]] = await s.db.execute('SELECT * FROM course_cover_drafts WHERE course_id=?', [
+      s.cid,
+    ]);
+    // Simulate a crash before processing: imported drafts resume; manual drafts retain existing behavior.
+    await s.db.execute("UPDATE course_cover_drafts SET status='running' WHERE id=?", [job.id]);
+    await s.covers.init();
+    clearInterval(s.covers.timer);
+    try {
+      await wait(() => started);
+      const uploaded = await s.covers.upload(s.cid, { image, expectedRevision: '' }, s.actor);
+      pending.release();
+      await wait(() => s.covers.active === 0);
+      assert.equal((await s.covers.state(s.cid, s.uid)).revision, uploaded.revision);
+      assert.equal((await s.draft(job.id)).status, 'discarded');
+      assert.equal(s.calls, 0);
+      assert.equal((await fs.readdir(s.covers.root)).length, 1);
+    } finally {
+      pending.release();
+    }
+  }),
+);

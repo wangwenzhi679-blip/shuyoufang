@@ -26,6 +26,7 @@ import { createAssistantContext } from './assistant-context.js';
 import { ensureStudyDays, backfillStudyDays } from './study-activity.js';
 import { ChapterImages } from './chapter-images.js';
 import { CourseCovers } from './course-covers.js';
+import { createPdfCoverReader } from './pdf-cover.js';
 import { ensureUserAccount, registerUserAccount, readPreferences } from './user-account.js';
 import { AdminBackups } from './admin-backups.js';
 import { RuntimeLimits } from './runtime-limits.js';
@@ -172,6 +173,7 @@ serviceSettings.chapterImages = chapterImages;
 const courseCovers = new CourseCovers(db, chapterImages, {
   trackWork,
   assertCourse: (...args) => contentControl.assertCourse(...args),
+  readPdfCover: createPdfCoverReader({ db, uploadRoot, previewRoot, ask: askDeepSeek }),
 });
 app.use((req, res, next) => {
   const requestPath = req.path.toLowerCase().replace(/\/+$/, '');
@@ -403,9 +405,11 @@ const importJobs = new MaterialImportJobs({
   processMaterial,
   normalizeUploadedName,
   getOwnedCourse,
+  courseCovers,
 });
 registerMaterialImportJobs(app, { db, auth, asyncRoute, importJobs });
 registerMaterialRoutes(app, {
+  courseCovers,
   importJobs,
   auth,
   asyncRoute,

@@ -16,6 +16,7 @@ export class MaterialImportJobs {
     normalizeUploadedName,
     getOwnedCourse,
     trackWork = (work) => work,
+    courseCovers,
   }) {
     Object.assign(this, {
       db,
@@ -24,6 +25,7 @@ export class MaterialImportJobs {
       processMaterial,
       normalizeUploadedName,
       getOwnedCourse,
+      courseCovers,
     });
     this.trackWork = trackWork;
     this.busy = false;
@@ -224,11 +226,13 @@ export class MaterialImportJobs {
       );
       if (!current.length) throw fail('导入任务已失效', 409);
       const materials = await insertMaterials(connection, job.course_id, parsedFiles);
+      await this.courseCovers?.enqueueImported(connection, job.user_id, job.course_id, materials);
       await connection.execute(
         "UPDATE material_import_jobs SET status='done',progress_percent=100,progress_text='资料导入完成',result_json=?,error_text=NULL WHERE id=?",
         [JSON.stringify({ materials }), job.id],
       );
       await connection.commit();
+      this.courseCovers?.pump().catch(() => {});
     } catch (error) {
       await progressUpdates;
       if (connection) await connection.rollback();

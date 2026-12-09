@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestJson as request } from './api-client.mjs';
 import { uploadFiles } from './student-api.mjs';
+import { pollWhileVisible, keepUnchanged } from './visible-poll.mjs';
+import { notifyCover } from './CourseCover.jsx';
 
 export function useMaterialImports(token, onDone) {
   const [jobs, setJobs] = useState([]);
@@ -8,27 +10,30 @@ export function useMaterialImports(token, onDone) {
   const complete = useRef(onDone);
   complete.current = onDone;
   const observed = useRef(new Set());
+  const primed = useRef(false);
   const refresh = async () => {
     const data = await request('material-import-jobs', { token });
-    setJobs(data.jobs);
+    setJobs((current) => keepUnchanged(current, data.jobs));
+    if (!primed.current) {
+      for (const job of data.jobs) if (job.status === 'done') observed.current.add(job.id);
+      primed.current = true;
+    }
     for (const job of data.jobs)
       if (job.status === 'done' && !observed.current.has(job.id)) {
-        await complete.current(job.course_id);
         observed.current.add(job.id);
+        try {
+          await complete.current(job.course_id);
+          notifyCover(job.course_id);
+        } catch (error) {
+          observed.current.delete(job.id);
+          throw error;
+        }
       }
   };
   useEffect(() => {
     observed.current.clear();
-    let alive = true;
-    const poll = () => {
-      if (alive) refresh().catch(() => {});
-    };
-    poll();
-    const timer = setInterval(poll, 3000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
+    primed.current = false;
+    return pollWhileVisible(refresh);
   }, [token]);
   const sending = transfers.some((job) => job.status === 'uploading');
   useEffect(() => {

@@ -159,9 +159,11 @@ function CoverLibrary({ token, onClose, onChapters }) {
                   <small>
                     {item.source === 'upload'
                       ? '自选封面'
-                      : item.source === 'ai'
-                        ? 'AI 绘制'
-                        : '书名排版'}
+                      : item.source === 'pdf'
+                        ? '原书首页封面'
+                        : item.source === 'ai'
+                          ? 'AI 绘制'
+                          : '书名排版'}
                   </small>
                   <span>
                     {item.draft_status === 'ready'

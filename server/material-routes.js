@@ -23,6 +23,7 @@ export function registerMaterialRoutes(
     removeMaterialFiles,
     uploadRoot,
     importJobs,
+    courseCovers,
   },
 ) {
   app.post(
@@ -59,7 +60,10 @@ export function registerMaterialRoutes(
             originalName: normalizeUploadedName(file.originalname),
           });
         }
-        const materials = await saveMaterials(db, course.id, parsedFiles);
+        const materials = await saveMaterials(db, course.id, parsedFiles, (connection, items) =>
+          courseCovers?.enqueueImported(connection, req.user.sub, course.id, items),
+        );
+        courseCovers?.pump().catch(() => {});
         res.status(201).json({ materials });
       } catch (error) {
         for (const file of files) fs.rmSync(file.path, { force: true });
