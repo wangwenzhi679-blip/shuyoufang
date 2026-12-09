@@ -69,14 +69,13 @@ export function App() {
   const loadDashboard = async (activeToken) => {
     setLoading(true);
     try {
-      const [data, { AccountWorkspace }] = await Promise.all([
-        request('auth/me', { token: activeToken }),
-        import('./workspace-pre-styles.js')
-          .then(() => import('./AccountWorkspace.jsx'))
-          .catch(() => {
-            throw new Error('学习空间加载失败，请刷新页面后重试。');
-          }),
-      ]);
+      const data = await request('auth/me', { token: activeToken });
+      if (sessionToken.current !== activeToken) return;
+      const { AccountWorkspace } = await import('./workspace-pre-styles.js')
+        .then(() => import('./AccountWorkspace.jsx'))
+        .catch(() => {
+          throw new Error('学习空间加载失败，请刷新页面后重试。');
+        });
       if (sessionToken.current !== activeToken) return;
       setWorkspace(() => AccountWorkspace);
       setDashboard(data);

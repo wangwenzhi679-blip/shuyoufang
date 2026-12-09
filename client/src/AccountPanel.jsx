@@ -1,4 +1,4 @@
-import { requestJson } from './api-client.mjs';
+import { accountRequest } from './account-api.mjs';
 import { API_ROOT } from './api-base.mjs';
 import CourseCoverManager from './CourseCoverManager.jsx';
 import './settings-paper.css';
@@ -16,9 +16,8 @@ import {
 } from 'lucide-react';
 import { applyPreferences, saveBeforeAccountChange } from './account-state.js';
 
-export function accountRequest(token, path = '', method = 'GET', body) {
-  return requestJson(path || 'account', { token, method, body, errorMessage: '操作失败' });
-}
+export { accountRequest };
+
 export function AccountEntry({ user, onProfile, onSettings }) {
   return (
     <div className="account-entry">

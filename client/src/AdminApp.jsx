@@ -1,4 +1,3 @@
-import AdminStartup from './AdminStartup.jsx';
 import AdminVideos from './AdminVideos.jsx';
 import AdminUserAction from './AdminUserAction.jsx';
 import { requestJson } from './api-client.mjs';
@@ -6,7 +5,6 @@ import AdminDialog, { AdminDialogClose } from './AdminDialog.jsx';
 import AdminContentDetail from './AdminContentDetail.jsx';
 import AccountPanel, { AccountEntry, accountRequest } from './AccountPanel.jsx';
 import { applyPreferences } from './account-state.js';
-import { defaultPreferences } from '../../shared/account-preferences.mjs';
 import AdminBackups from './AdminBackups.jsx';
 import AdminLimits from './AdminLimits.jsx';
 import AdminTaskDetail from './AdminTaskDetail.jsx';
@@ -24,7 +22,6 @@ import Announcements from './Announcements.jsx';
 import DateRange from './DateRange.jsx';
 import Services from './Services.jsx';
 import './services.css';
-import AdminInkLogin from './AdminInkLogin.jsx';
 import './admin-refinement.css';
 import './admin-detail-polish.css';
 import './workspace-polish.css';
@@ -131,12 +128,8 @@ const locationState = () => {
   };
 };
 
-export default function AdminApp() {
-  const [token, setToken] = useState(() => localStorage.getItem('math-admin-token') || '');
-  const [user, setUser] = useState(null),
-    [checking, setChecking] = useState(Boolean(token));
-  const [account, setAccount] = useState('admin'),
-    [password, setPassword] = useState('');
+export default function AdminApp({ token, initialAccount, onSessionEnd }) {
+  const [user, setUser] = useState(initialAccount.user);
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const [nav, setNav] = useState(locationState),
@@ -146,11 +139,7 @@ export default function AdminApp() {
     [modal, setModal] = useState(null);
   const [notice, setNotice] = useState('');
   const [accountDialog, setAccountDialog] = useState(null);
-  const [accountData, setAccountData] = useState({
-    preferences: { ...defaultPreferences },
-    version: 0,
-    models: [],
-  });
+  const [accountData, setAccountData] = useState(initialAccount);
   async function reloadAccount() {
     const result = await accountRequest(token);
     setUser(result.user);
@@ -171,30 +160,6 @@ export default function AdminApp() {
     const timer = setTimeout(() => setNotice(''), 3000);
     return () => clearTimeout(timer);
   }, [notice]);
-  function clearSession() {
-    localStorage.removeItem('math-admin-token');
-    setToken('');
-    setUser(null);
-    setPassword('');
-    setData(null);
-    setModal(null);
-    setAccountDialog(null);
-    applyPreferences(defaultPreferences);
-  }
-  useEffect(() => {
-    const sync = (event) => {
-      if (event.key !== 'math-admin-token' || event.newValue === token) return;
-      setUser(null);
-      setData(null);
-      setModal(null);
-      setAccountDialog(null);
-      setPassword('');
-      applyPreferences(defaultPreferences);
-      setToken(event.newValue || '');
-    };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, [token]);
   async function api(url, options = {}, signal) {
     try {
       return await requestJson(`admin/${url}`, {
@@ -204,40 +169,10 @@ export default function AdminApp() {
         errorMessage: '操作失败',
       });
     } catch (error) {
-      if (error.status === 401 && url !== 'login') clearSession();
+      if (error.status === 401 && url !== 'logout') onSessionEnd({ message: error.message });
       throw error;
     }
   }
-  useEffect(() => {
-    if (!token) {
-      setChecking(false);
-      return;
-    }
-    let live = true;
-    setChecking(true);
-    api('me')
-      .then(() => accountRequest(token))
-      .then((result) => {
-        if (live) {
-          setUser(result.user);
-          setAccountData(result);
-          applyPreferences(result.preferences);
-          setError('');
-        }
-      })
-      .catch((e) => {
-        if (live) {
-          clearSession();
-          setError(e.message);
-        }
-      })
-      .finally(() => {
-        if (live) setChecking(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [token]);
   useEffect(() => {
     const pop = () => {
       setData(null);
@@ -280,33 +215,15 @@ export default function AdminApp() {
       });
     return () => controller.abort();
   }, [user, token, nav, revision]);
-  async function login(event) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      const result = await api('login', {
-        method: 'POST',
-        body: { account, password },
-      });
-      localStorage.setItem('math-admin-token', result.token);
-      setToken(result.token);
-      setPassword('');
-    } catch (e) {
-      setError(e.message === 'Failed to fetch' ? '无法连接后端，请确认服务已启动' : e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function logout() {
+  async function logout(mode) {
     if (busy) return;
     setBusy(true);
     try {
       await api('logout', { method: 'POST' });
     } catch {
     } finally {
-      clearSession();
+      const switchAccount = mode === 'switch';
+      onSessionEnd({ switchAccount, message: switchAccount ? '请登录其他管理员账号' : '' });
       setBusy(false);
     }
   }
@@ -342,19 +259,6 @@ export default function AdminApp() {
   function openContent(source, id, returnCourse) {
     setModal({ type: 'contentDetail', source, item: { id }, returnCourse });
   }
-  if (checking) return <AdminStartup />;
-  if (!user)
-    return (
-      <AdminInkLogin
-        account={account}
-        password={password}
-        onAccount={setAccount}
-        onPassword={setPassword}
-        onSubmit={login}
-        error={error}
-        busy={busy}
-      />
-    );
   const list = ['users', 'courses', 'materials', 'jobs', 'logs', 'announcements'].includes(
     nav.view,
   );
@@ -934,13 +838,7 @@ export default function AdminApp() {
           onClose={() => setAccountDialog(null)}
           onReload={reloadAccount}
           onPasswordChange={changePassword}
-          onLogout={async (mode) => {
-            await logout();
-            if (mode === 'switch') {
-              setAccount('');
-              setError('请登录其他管理员账号');
-            }
-          }}
+          onLogout={logout}
         />
       )}
       {modal?.type === 'content' && (
@@ -960,10 +858,7 @@ export default function AdminApp() {
         <AdminPassword
           api={api}
           onClose={() => setModal(null)}
-          onSaved={(message) => {
-            clearSession();
-            setError(message);
-          }}
+          onSaved={(message) => onSessionEnd({ message })}
         />
       )}
       {modal?.type === 'task' && (
