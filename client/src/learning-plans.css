@@ -1219,6 +1219,37 @@
   letter-spacing: 0.18em;
 }
 
+html[data-user-theme='dark'] .workspace .learning-plans.plan-garden {
+  --plan-sage: #8da68a;
+  --plan-sage-deep: #a3bca0;
+  --plan-sage-soft: #2e382d;
+  --plan-cinnabar: #db8b78;
+  --plan-cinnabar-border: #9a5d4f;
+  --plan-cinnabar-soft: #3b2824;
+  --plan-card: rgba(44, 42, 36, 0.94);
+  --plan-row: #323029;
+  --plan-line: #514a3b;
+  --plan-line-soft: #413c31;
+  --plan-ink: #ede7d8;
+  --plan-ink-soft: #cfc8b9;
+  --plan-muted: #b0a795;
+}
+
+html[data-user-theme='dark'] .workspace .learning-plans.plan-garden::after {
+  opacity: 0.12;
+  mix-blend-mode: screen;
+}
+
+html[data-user-theme='dark'] .plan-garden .plan-hero-art,
+html[data-user-theme='dark'] .plan-garden .plan-note-art {
+  mix-blend-mode: screen;
+  opacity: 0.28;
+}
+
+html[data-user-theme='dark'] .plan-garden .plan-page-foot {
+  color: var(--plan-muted);
+}
+
 .plan-garden .plan-page-foot::before,
 .plan-garden .plan-page-foot::after {
   content: '';

@@ -71,7 +71,7 @@
 
 .search-controls input:focus {
   border-color: var(--accent, #4e6470);
-  box-shadow: 0 0 0 3px rgba(78, 100, 112);
+  box-shadow: 0 0 0 3px rgba(78, 100, 112, 0.16);
 }
 
 .search-controls select {
@@ -254,4 +254,57 @@
   .search-results {
     max-height: calc(100dvh - 350px);
   }
+}
+
+html[data-user-theme='dark'] .global-search {
+  color: var(--ink, #ede7d8);
+}
+
+html[data-user-theme='dark'] .global-search h1,
+html[data-user-theme='dark'] .search-result strong {
+  color: var(--ink, #ede7d8);
+}
+
+html[data-user-theme='dark'] .global-search header .search-back,
+html[data-user-theme='dark'] .search-count,
+html[data-user-theme='dark'] .search-result small,
+html[data-user-theme='dark'] .global-search footer {
+  color: var(--muted, #b0a795);
+}
+
+html[data-user-theme='dark'] .search-result p {
+  color: var(--ink-soft, #cfc8b9);
+}
+
+html[data-user-theme='dark'] .search-controls input,
+html[data-user-theme='dark'] .search-controls select,
+html[data-user-theme='dark'] .search-types button,
+html[data-user-theme='dark'] .global-search footer button,
+html[data-user-theme='dark'] .search-result,
+html[data-user-theme='dark'] .search-empty {
+  background: var(--surface, #2c2a24);
+  border-color: var(--line, #514a3b);
+  color: var(--ink, #ede7d8);
+}
+
+html[data-user-theme='dark'] .search-controls input:focus {
+  border-color: var(--accent, #db8b78);
+  box-shadow: 0 0 0 3px rgba(219, 139, 120, 0.22);
+}
+
+html[data-user-theme='dark'] .search-types button:hover,
+html[data-user-theme='dark'] .global-search footer button:hover:not(:disabled) {
+  background: var(--wash, #353228);
+  border-color: var(--accent, #db8b78);
+  color: var(--accent, #db8b78);
+}
+
+html[data-user-theme='dark'] .search-types .active {
+  background: var(--accent, #db8b78) !important;
+  color: #1f1d19 !important;
+  border-color: var(--accent, #db8b78) !important;
+}
+
+html[data-user-theme='dark'] .search-results {
+  scrollbar-color: var(--line, #514a3b) transparent;
 }

@@ -134,3 +134,45 @@
     flex-wrap: wrap;
   }
 }
+
+html[data-user-theme='dark'] .question-reflection {
+  border-top-color: var(--line, #514a3b);
+}
+
+html[data-user-theme='dark'] .question-reflection > button,
+html[data-user-theme='dark'] .reflection-actions button,
+html[data-user-theme='dark'] .reflection-record > button,
+html[data-user-theme='dark'] .reflection-filters button,
+html[data-user-theme='dark'] .reflection-pagination button {
+  background: var(--wash, #353228);
+  color: var(--ink, #ede7d8);
+  border-color: var(--line, #514a3b);
+}
+
+html[data-user-theme='dark'] .reflection-actions .reflection-save {
+  background: #587254;
+  border-color: #6b8967;
+  color: #ffffff;
+}
+
+html[data-user-theme='dark'] .reflection-editor {
+  color: var(--ink-soft, #cfc8b9);
+}
+
+html[data-user-theme='dark'] .reflection-editor label span,
+html[data-user-theme='dark'] .reflection-record small {
+  color: var(--muted, #b0a795);
+}
+
+html[data-user-theme='dark'] .reflection-notice {
+  color: #a6d6b0;
+}
+
+html[data-user-theme='dark'] .question-reflection .reflection-editor textarea,
+html[data-user-theme='dark'] .reflection-filters input,
+html[data-user-theme='dark'] .reflection-filters select,
+html[data-user-theme='dark'] .reflection-record {
+  background: var(--surface, #2c2a24);
+  border-color: var(--line, #514a3b);
+  color: var(--ink, #ede7d8);
+}

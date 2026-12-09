@@ -94,6 +94,71 @@ body :is(.answer-feedback, .wr-feedback):is(.is-correct, .is-wrong) :is(strong, 
   color: inherit !important;
 }
 
+html[data-user-theme='dark']
+  body
+  .answer-state-options
+  button:not(.picked):not(.selected):not(.correct):not(.right):not(.wrong):hover:not(:disabled) {
+  background: #353228 !important;
+  border-color: #6f6756 !important;
+  color: #ede7d8 !important;
+}
+
+html[data-user-theme='dark'] body .answer-state-options button:is(.picked, .selected) {
+  border-color: #8a979c !important;
+  background: #31383b !important;
+  color: #e5ecef !important;
+}
+
+html[data-user-theme='dark']
+  body
+  .answer-state-options
+  button:is(.picked, .selected):hover:not(:disabled) {
+  border-color: #9fadb3 !important;
+  background: #394246 !important;
+}
+
+html[data-user-theme='dark'] body .answer-state-options button:is(.picked, .selected) b {
+  border-color: #8a979c !important;
+  background: #536167 !important;
+  color: #ffffff !important;
+}
+
+html[data-user-theme='dark'] body .answer-state-options button:is(.correct, .right) {
+  border-color: #4f9466 !important;
+  background: #1f3628 !important;
+  color: #c2ebd0 !important;
+}
+
+html[data-user-theme='dark'] body .answer-state-options button:is(.correct, .right) b {
+  border-color: #4f9466 !important;
+  background: #336d47 !important;
+  color: #ffffff !important;
+}
+
+html[data-user-theme='dark'] body .answer-state-options button.wrong {
+  border-color: #c2655d !important;
+  background: #3f2321 !important;
+  color: #f6c7c2 !important;
+}
+
+html[data-user-theme='dark'] body .answer-state-options button.wrong b {
+  border-color: #c2655d !important;
+  background: #8f3a34 !important;
+  color: #ffffff !important;
+}
+
+html[data-user-theme='dark'] body :is(.answer-feedback, .wr-feedback).is-correct {
+  border-left: 4px solid #4f9466 !important;
+  background: #1f3628 !important;
+  color: #c2ebd0 !important;
+}
+
+html[data-user-theme='dark'] body :is(.answer-feedback, .wr-feedback).is-wrong {
+  border-left: 4px solid #c2655d !important;
+  background: #3f2321 !important;
+  color: #f6c7c2 !important;
+}
+
 @media (max-width: 480px) {
   body .answer-state-options button {
     flex-wrap: wrap;

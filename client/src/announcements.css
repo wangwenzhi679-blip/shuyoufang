@@ -78,3 +78,30 @@
 .platform-announcements article button:focus-visible {
   outline: 2px solid var(--accent, #4e6470);
 }
+
+html[data-user-theme='dark'] .platform-announcements {
+  color: var(--ink, #ede7d8);
+}
+
+html[data-user-theme='dark'] .platform-announcements article {
+  background: var(--surface, #2c2a24);
+  border-color: var(--line, #514a3b);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+}
+
+html[data-user-theme='dark'] .platform-announcements strong {
+  color: var(--ink, #ede7d8);
+}
+
+html[data-user-theme='dark'] .platform-announcements p {
+  color: var(--ink-soft, #cfc8b9);
+}
+
+html[data-user-theme='dark'] .platform-announcements article button {
+  color: var(--muted, #b0a795);
+}
+
+html[data-user-theme='dark'] .platform-announcements article button:hover {
+  background: var(--wash, #353228);
+  color: var(--ink, #ede7d8);
+}
