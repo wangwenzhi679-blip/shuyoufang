@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { PDFDocument } from 'pdf-lib';
 import { registerCourseRoutes } from './course-routes.js';
 
 function setup(overrides = {}) {
@@ -138,11 +142,11 @@ test('章节来源设置校验页码与课程归属，并支持指定与清空�
     db: {
       execute: async (sql, params) => {
         if (sql.startsWith('SELECT id FROM course_chapters')) return [[{ id: 2 }]];
-        if (sql.startsWith('SELECT id,stored_name FROM course_materials'))
+        if (sql.startsWith('SELECT id,original_name,stored_name FROM course_materials'))
           return [
             [
-              { id: 10, stored_name: 'lecture.pdf' },
-              { id: 11, stored_name: 'notes.docx' },
+              { id: 10, original_name: 'lecture.pdf', stored_name: 'lecture.pdf' },
+              { id: 11, original_name: 'notes.docx', stored_name: 'notes.docx' },
             ],
           ];
         if (sql.startsWith('UPDATE course_chapters SET source_regions_json=?')) {
@@ -191,4 +195,52 @@ test('章节来源设置校验页码与课程归属，并支持指定与清空�
   assert.equal(cleared.code, 200);
   assert.equal(savedJson, null);
   assert.deepEqual(cleared.body.sources, []);
+});
+
+test('PDF 章节选页按真实总页数拦截越界写入并保留既有有效来源', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'shuyoufang-pdf-pages-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  doc.addPage();
+  doc.addPage();
+  await fs.writeFile(path.join(dir, 'three-pages.pdf'), await doc.save());
+
+  let savedJson = null;
+  let updates = 0;
+  const context = setup({
+    uploadRoot: dir,
+    db: {
+      execute: async (sql, params) => {
+        if (sql.startsWith('SELECT id FROM course_chapters')) return [[{ id: 2 }]];
+        if (sql.startsWith('SELECT id,original_name,stored_name FROM course_materials'))
+          return [[{ id: 10, original_name: '三页讲义.pdf', stored_name: 'three-pages.pdf' }]];
+        if (sql.startsWith('UPDATE course_chapters SET source_regions_json=?')) {
+          updates++;
+          savedJson = params[0];
+          return [{ affectedRows: 1 }];
+        }
+        if (sql.startsWith('SELECT id,course_id,title'))
+          return [[{ id: 2, course_id: 1, title: '第一章', source_regions_json: savedJson }]];
+        throw new Error('Unexpected SQL: ' + sql);
+      },
+    },
+  });
+
+  const valid = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: [{ materialId: 10, startPage: 2, endPage: 2 }],
+  });
+  assert.equal(valid.code, 200);
+  assert.equal(updates, 1);
+  assert.equal(savedJson, JSON.stringify([{ materialId: 10, startPage: 2, endPage: 2 }]));
+
+  const overflow = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: [{ materialId: 10, startPage: 4, endPage: 4 }],
+  });
+  assert.equal(overflow.code, 422);
+  assert.equal(overflow.body.totalPages, 3);
+  assert.match(overflow.body.message, /共 3 页/);
+  assert.match(overflow.body.message, /1 至 3 页/);
+  assert.equal(updates, 1);
+  assert.equal(savedJson, JSON.stringify([{ materialId: 10, startPage: 2, endPage: 2 }]));
 });

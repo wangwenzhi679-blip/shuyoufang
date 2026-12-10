@@ -1,5 +1,7 @@
+import path from 'node:path';
 import { z } from 'zod';
 import { courseSchema, chapterSchema, idSchema } from './request-schemas.mjs';
+import { readPdfPageCount } from './pdf-page-count.js';
 
 // 在入口既有的鉴权及内容控制中间件之后注册，保持课程权限检查顺序。
 export function registerCourseRoutes(
@@ -15,6 +17,8 @@ export function registerCourseRoutes(
     removeMaterialFiles,
     importJobs,
     cancelCourseGeneration,
+    uploadRoot,
+    getMaterialPageCount,
   },
 ) {
   app.put(
@@ -181,15 +185,48 @@ export function registerCourseRoutes(
       let normalized = null;
       if (sources) {
         const [materials] = await db.execute(
-          'SELECT id,stored_name FROM course_materials WHERE course_id=?',
+          'SELECT id,original_name,stored_name FROM course_materials WHERE course_id=?',
           [courseId],
         );
         const byId = new Map(materials.map((item) => [Number(item.id), item]));
+        const pageCountCache = new Map();
+        const resolvePageCount = async (material) => {
+          const key = Number(material.id);
+          if (pageCountCache.has(key)) return pageCountCache.get(key);
+          let count = null;
+          if (getMaterialPageCount) {
+            count = await getMaterialPageCount(material);
+          } else if (
+            uploadRoot &&
+            material.stored_name &&
+            path.basename(material.stored_name) === material.stored_name
+          ) {
+            count = await readPdfPageCount(path.join(uploadRoot, material.stored_name));
+          }
+          pageCountCache.set(key, count);
+          return count;
+        };
         normalized = [];
         for (const item of sources) {
           const material = byId.get(Number(item.materialId));
           if (!material) return res.status(400).json({ message: '所选资料不属于当前课程' });
           const isPdf = /\.pdf$/i.test(material.stored_name || '');
+          if (isPdf && (getMaterialPageCount || uploadRoot)) {
+            const totalPages = await resolvePageCount(material);
+            if (!Number.isInteger(totalPages) || totalPages < 1) {
+              return res.status(422).json({
+                message: `无法读取“${material.original_name || '所选 PDF'}”的页数，请检查原文件`,
+                materialId: Number(item.materialId),
+              });
+            }
+            if (item.startPage > totalPages || item.endPage > totalPages) {
+              return res.status(422).json({
+                message: `“${material.original_name || '所选 PDF'}”共 ${totalPages} 页，请选择 1 至 ${totalPages} 页`,
+                materialId: Number(item.materialId),
+                totalPages,
+              });
+            }
+          }
           normalized.push({
             materialId: Number(item.materialId),
             startPage: isPdf ? item.startPage : 1,

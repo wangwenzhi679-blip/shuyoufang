@@ -4,6 +4,7 @@ import { applyChapterCorrections } from './chapter-corrections.js';
 import { hasDamagedFormula } from './material-quality.js';
 import path from 'node:path';
 import { createPdfPageImages } from './pdf-page-images.js';
+import { readPdfPageCount } from './pdf-page-count.js';
 import { OfficeParser } from 'officeparser';
 
 // 显式注入运行依赖，导入模块本身不会启动服务或连接数据库。
@@ -148,6 +149,15 @@ export function registerMaterialReadingRoutes(
       const { material } = await getOwnedMaterial(req.user.sub, courseId, materialId);
       if (!material || path.extname(material.stored_name).toLowerCase() !== '.pdf')
         return res.status(404).json({ message: 'PDF 资料不存在' });
+      if (uploadRoot && path.basename(material.stored_name) === material.stored_name) {
+        const totalPages = await readPdfPageCount(path.join(uploadRoot, material.stored_name));
+        if (totalPages && page > totalPages) {
+          return res.status(422).json({
+            message: `“${material.original_name || '该 PDF'}”共 ${totalPages} 页，第 ${page} 页超出有效范围`,
+            totalPages,
+          });
+        }
+      }
       const imagePath = await readPdfPageImage(material, page);
       res.sendFile(imagePath);
     }),

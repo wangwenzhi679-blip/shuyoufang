@@ -307,6 +307,7 @@ html[data-user-theme='dark'] :is(.account-backdrop, .admin-modal-backdrop) {
 
 .chapter-source-pages {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   font-size: 13px;

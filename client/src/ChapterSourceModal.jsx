@@ -5,6 +5,7 @@ import {
   formatChapterSourceSummary,
   isPdfMaterial,
   parseSourceRegions,
+  validateChapterSources,
 } from './chapter-source.mjs';
 
 function buildSelectionMap(chapter, materials) {
@@ -28,6 +29,7 @@ export default function ChapterSourceModal({
   onSaved,
 }) {
   const [selection, setSelection] = useState(() => buildSelectionMap(chapter, materials));
+  const [pageCounts, setPageCounts] = useState({});
   const [preview, setPreview] = useState(null);
   const [loadingPreview, setLoadingPreview] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,6 +39,54 @@ export default function ChapterSourceModal({
   useEffect(() => {
     setSelection(buildSelectionMap(chapter, materials));
   }, [chapter, materials]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const pdfMaterials = materials.filter((material) => isPdfMaterial(material));
+    if (!courseId || !pdfMaterials.length) {
+      setPageCounts({});
+      return undefined;
+    }
+    Promise.all(
+      pdfMaterials.map(async (material) => {
+        try {
+          const info = await request(`courses/${courseId}/materials/${material.id}/reading-info`, {
+            token,
+          });
+          const pages = Number(info?.pages);
+          return [material.id, Number.isInteger(pages) && pages > 0 ? pages : null];
+        } catch {
+          return [material.id, null];
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      const counts = {};
+      for (const [id, pages] of entries) {
+        if (pages) counts[id] = pages;
+      }
+      setPageCounts(counts);
+      setSelection((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const [id, pages] of Object.entries(counts)) {
+          const item = next[id];
+          if (item && !item.checked && Number(item.endPage) > pages) {
+            next[id] = {
+              ...item,
+              startPage: Math.min(Number(item.startPage) || 1, pages),
+              endPage: Math.min(3, pages),
+            };
+            changed = true;
+          }
+        }
+        return changed ? next : current;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, materials, token]);
 
   const loadPreview = async () => {
     if (!courseId || !chapter?.id) return;
@@ -65,8 +115,8 @@ export default function ChapterSourceModal({
         .map((material) => {
           const item = selection[material.id];
           const pdf = isPdfMaterial(material);
-          const startPage = Math.max(1, Math.min(300, Number(item?.startPage) || 1));
-          const endPage = Math.max(startPage, Math.min(300, Number(item?.endPage) || startPage));
+          const startPage = Number(item?.startPage);
+          const endPage = Number(item?.endPage);
           return {
             materialId: Number(material.id),
             startPage: pdf ? startPage : 1,
@@ -76,22 +126,33 @@ export default function ChapterSourceModal({
     [materials, selection],
   );
 
+  const validationError = useMemo(
+    () => validateChapterSources(materials, selection, pageCounts),
+    [materials, selection, pageCounts],
+  );
+
   const toggleMaterial = (materialId) => {
-    setSelection((current) => ({
-      ...current,
-      [materialId]: {
-        ...(current[materialId] || { startPage: 1, endPage: 3 }),
-        checked: !current[materialId]?.checked,
-      },
-    }));
+    setError('');
+    setSelection((current) => {
+      const totalPages = pageCounts[materialId];
+      const defaultEnd = totalPages ? Math.min(3, totalPages) : 3;
+      return {
+        ...current,
+        [materialId]: {
+          ...(current[materialId] || { startPage: 1, endPage: defaultEnd }),
+          checked: !current[materialId]?.checked,
+        },
+      };
+    });
   };
 
   const updatePage = (materialId, field, rawValue) => {
-    const parsed = rawValue === '' ? '' : Math.max(1, Math.min(300, Number(rawValue) || 1));
+    setError('');
+    const parsed = rawValue === '' ? '' : Math.max(1, Number(rawValue) || 1);
     setSelection((current) => ({
       ...current,
       [materialId]: {
-        ...(current[materialId] || { checked: true, startPage: 1, endPage: 3 }),
+        ...(current[materialId] || { checked: true, startPage: 1, endPage: 1 }),
         checked: true,
         [field]: parsed,
       },
@@ -104,15 +165,8 @@ export default function ChapterSourceModal({
     setStatus('');
     try {
       if (sourcesPayload) {
-        for (const material of materials) {
-          const item = selection[material.id];
-          if (!item?.checked || !isPdfMaterial(material)) continue;
-          const start = Number(item.startPage);
-          const end = Number(item.endPage);
-          if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) {
-            throw new Error(`“${material.original_name}”的页码范围无效，请确认结束页不小于起始页`);
-          }
-        }
+        const message = validateChapterSources(materials, selection, pageCounts);
+        if (message) throw new Error(message);
       }
       const data = await request(`courses/${courseId}/chapters/${chapter.id}/sources`, {
         token,
@@ -191,7 +245,7 @@ export default function ChapterSourceModal({
                             <input
                               type="number"
                               min={1}
-                              max={300}
+                              max={pageCounts[material.id] || 300}
                               value={item.startPage}
                               disabled={saving}
                               aria-label={`${material.original_name} 起始页`}
@@ -207,7 +261,7 @@ export default function ChapterSourceModal({
                             <input
                               type="number"
                               min={1}
-                              max={300}
+                              max={pageCounts[material.id] || 300}
                               value={item.endPage}
                               disabled={saving}
                               aria-label={`${material.original_name} 结束页`}
@@ -217,6 +271,11 @@ export default function ChapterSourceModal({
                             />
                             页
                           </label>
+                          {pageCounts[material.id] ? (
+                            <span className="chapter-source-badge">
+                              共 {pageCounts[material.id]} 页
+                            </span>
+                          ) : null}
                         </div>
                       ) : (
                         <span className="chapter-source-badge">
@@ -273,9 +332,9 @@ export default function ChapterSourceModal({
               {status}
             </p>
           )}
-          {error && (
+          {(validationError || error) && (
             <p className="form-error" role="alert">
-              {error}
+              {validationError || error}
             </p>
           )}
         </div>
@@ -290,7 +349,7 @@ export default function ChapterSourceModal({
           <button
             type="button"
             className="primary"
-            disabled={saving || !selectedSources.length}
+            disabled={saving || !selectedSources.length || Boolean(validationError)}
             onClick={() => submitSources(selectedSources)}
           >
             {saving ? '保存中…' : '保存来源设置'}

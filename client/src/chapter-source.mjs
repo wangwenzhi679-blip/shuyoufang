@@ -44,3 +44,26 @@ export function formatChapterSourceSummary(chapter, materials = []) {
   });
   return `已指定：${parts.join('、')}`;
 }
+
+export function validateChapterSources(materials = [], selection = {}, pageCounts = {}) {
+  for (const material of materials) {
+    const item = selection[material.id];
+    if (!item?.checked || !isPdfMaterial(material)) continue;
+    const start = Number(item.startPage);
+    const end = Number(item.endPage);
+    const totalPages = Number(pageCounts[material.id]);
+    const maxAllowed = Number.isInteger(totalPages) && totalPages > 0 ? totalPages : 300;
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < 1) {
+      return `“${material.original_name}”的页码需为大于 0 的整数`;
+    }
+    if (end < start) {
+      return `“${material.original_name}”的页码范围无效，请确认结束页不小于起始页`;
+    }
+    if (start > maxAllowed || end > maxAllowed) {
+      return Number.isInteger(totalPages) && totalPages > 0
+        ? `“${material.original_name}”共 ${totalPages} 页，请选择 1 至 ${totalPages} 页`
+        : `“${material.original_name}”的页码不能超过 ${maxAllowed} 页`;
+    }
+  }
+  return '';
+}

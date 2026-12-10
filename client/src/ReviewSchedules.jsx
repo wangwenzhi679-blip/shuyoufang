@@ -74,7 +74,7 @@ export function SchedulePicker({ token, ids, onClose, onSaved }) {
     setError('');
     try {
       const d = await reviewApi(token, '', { wrongQuestionIds: ids, date: day, strategy });
-      onSaved(d.message);
+      onSaved(d.message, d);
       onClose();
     } catch (e) {
       setError(e.message);

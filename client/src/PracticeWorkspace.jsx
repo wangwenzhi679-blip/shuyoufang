@@ -2,6 +2,7 @@ import { requestJson as request } from './api-client.mjs';
 import WrongQuestionNote from './WrongQuestionNote.jsx';
 import PaperDialog from './PaperDialog.jsx';
 import { SchedulePicker } from './ReviewSchedules.jsx';
+import { formatPracticeReviewResult } from './review-feedback.mjs';
 import { registerAccountGuard } from './account-state.js';
 import {
   questionTypeLabel,
@@ -406,14 +407,10 @@ export function PracticeAnswering({
           token={token}
           ids={scheduleIds}
           onClose={() => setScheduleIds(null)}
-          onSaved={(result) => {
+          onSaved={(message, result) => {
             const count = scheduleIds.length;
             setScheduleIds(null);
-            setWrongStatus(
-              result?.created
-                ? `已为本次 ${count} 道错题安排 ${result.created} 条复习日程。`
-                : `本次 ${count} 道错题已在所选日期安排复习。`,
-            );
+            setWrongStatus(formatPracticeReviewResult(count, message, result));
           }}
         />
       )}

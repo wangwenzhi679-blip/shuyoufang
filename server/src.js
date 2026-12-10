@@ -437,6 +437,7 @@ registerCourseRoutes(app, {
   getOwnedCourse,
   courseCovers,
   removeMaterialFiles,
+  uploadRoot,
 });
 
 registerGenerationRunner(app, {
