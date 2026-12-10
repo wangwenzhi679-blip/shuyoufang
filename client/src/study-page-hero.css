@@ -60,7 +60,7 @@ body .workspace .plan-garden .plan-hero-art {
   object-position: right bottom;
   opacity: 0.86;
   pointer-events: none;
-  mix-blend-mode: multiply;
+  mix-blend-mode: normal;
   mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 94%, transparent 100%);
   mask-composite: add;
 }
@@ -84,8 +84,9 @@ body .workspace .learning-plans.plan-garden .plan-hero-actions .plan-ai-btn {
 }
 html[data-user-theme='dark'] body .workspace .course-shelf .shelf-hero > img,
 html[data-user-theme='dark'] body .workspace .plan-garden .plan-hero-art {
-  mix-blend-mode: screen;
-  opacity: 0.28;
+  mix-blend-mode: normal;
+  filter: invert(0.88);
+  opacity: 0.34;
 }
 @media (max-width: 760px) {
   .workspace .course-shelf > .shelf-hero,
