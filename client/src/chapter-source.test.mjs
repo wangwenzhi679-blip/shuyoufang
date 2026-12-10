@@ -78,3 +78,42 @@ test('validateChapterSources 按实际总页数拦截 PDF 越界页码并放行�
     '',
   );
 });
+
+test('长 PDF 保留第 301 页持久化解析与校验，拒绝第 302 页及单章超 300 页', () => {
+  const materials = [{ id: 1, original_name: '长教材.pdf', mime_type: 'application/pdf' }];
+  assert.deepEqual(
+    parseSourceRegions(JSON.stringify([{ materialId: 1, startPage: 301, endPage: 301 }])),
+    [{ materialId: 1, startPage: 301, endPage: 301 }],
+  );
+  assert.equal(
+    formatChapterSourceSummary(
+      { source_regions_json: [{ materialId: 1, startPage: 301, endPage: 301 }] },
+      materials,
+    ),
+    '已指定：长教材.pdf（第 301 页）',
+  );
+  assert.equal(
+    validateChapterSources(
+      materials,
+      { 1: { checked: true, startPage: 301, endPage: 301 } },
+      { 1: 301 },
+    ),
+    '',
+  );
+  assert.match(
+    validateChapterSources(
+      materials,
+      { 1: { checked: true, startPage: 302, endPage: 302 } },
+      { 1: 301 },
+    ),
+    /共 301 页.*1 至 301 页/,
+  );
+  assert.match(
+    validateChapterSources(
+      materials,
+      { 1: { checked: true, startPage: 1, endPage: 301 } },
+      { 1: 301 },
+    ),
+    /最多选择 300 页/,
+  );
+});

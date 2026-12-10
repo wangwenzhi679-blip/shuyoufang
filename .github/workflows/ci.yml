@@ -39,6 +39,8 @@ jobs:
         run: npm --prefix server ci
       - name: Check formatting
         run: npm run format:check
+      - name: Install Poppler tools for PDF tests
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Run independent unit tests
         run: >-
           node --test client/src/*.test.mjs shared/*.test.mjs

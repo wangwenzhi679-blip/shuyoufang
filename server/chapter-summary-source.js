@@ -2,16 +2,19 @@ import path from 'node:path';
 import { z } from 'zod';
 import { extractPdfText } from './pdf-text-worker.mjs';
 
+export const MAX_PDF_PAGE_NUMBER = 2000;
+export const MAX_CHAPTER_SELECTED_PAGES = 300;
+
 export const regionsSchema = z
   .array(
     z.object({
       materialId: z.number().int().positive(),
-      startPage: z.number().int().positive().max(300),
-      endPage: z.number().int().positive().max(300),
+      startPage: z.number().int().positive().max(MAX_PDF_PAGE_NUMBER),
+      endPage: z.number().int().positive().max(MAX_PDF_PAGE_NUMBER),
     }),
   )
   .min(1)
-  .max(300);
+  .max(MAX_CHAPTER_SELECTED_PAGES);
 
 // Physical page mappings are authoritative: never substitute title matches or the whole book.
 export function createChapterSummarySource({
@@ -33,10 +36,22 @@ export function createChapterSummarySource({
       throw Object.assign(new Error('章节原页范围无效，请重新划分章节'), { status: 422 });
     const groups = new Map();
     for (const region of parsed.data) {
+      if (region.endPage - region.startPage + 1 > MAX_CHAPTER_SELECTED_PAGES)
+        throw Object.assign(
+          new Error(`本次资料超过 ${MAX_CHAPTER_SELECTED_PAGES} 页，请缩小章节或资料范围`),
+          { status: 422 },
+        );
       const pages = groups.get(region.materialId) || new Set();
       for (let page = region.startPage; page <= region.endPage; page++) pages.add(page);
       groups.set(region.materialId, pages);
     }
+    let totalSelectedPages = 0;
+    for (const pages of groups.values()) totalSelectedPages += pages.size;
+    if (totalSelectedPages > MAX_CHAPTER_SELECTED_PAGES)
+      throw Object.assign(
+        new Error(`本次资料超过 ${MAX_CHAPTER_SELECTED_PAGES} 页，请缩小章节或资料范围`),
+        { status: 422 },
+      );
     const sections = [];
     for (const [id, pages] of groups) {
       signal?.throwIfAborted();

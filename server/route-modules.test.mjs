@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import jwt from 'jsonwebtoken';
+import { PDFDocument } from 'pdf-lib';
 import { createAccountService } from './account-service.js';
 import { createCourseData } from './course-data.js';
 import { registerReadingAdapters } from './reading-adapters.js';
@@ -193,4 +197,67 @@ test('账号服务保留令牌版本与公开用户信息，不暴露密码哈�
   assert.equal(claims.version, 3);
   assert.equal(claims.role, 'student');
   assert.equal('password_hash' in service.userView(user), false);
+});
+
+test('reading-page 入口按 PDF 真实页数校验：有效页可读，越界页返回 422', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'shuyoufang-reading-page-'));
+  const uploadRoot = path.join(root, 'uploads');
+  const previewRoot = path.join(root, 'previews');
+  await fs.mkdir(uploadRoot, { recursive: true });
+  await fs.mkdir(previewRoot, { recursive: true });
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  doc.addPage();
+  doc.addPage();
+  await fs.writeFile(path.join(uploadRoot, 'sample.pdf'), await doc.save());
+
+  const { app, routes, context } = fixture();
+  context.uploadRoot = uploadRoot;
+  context.previewRoot = previewRoot;
+  context.getOwnedMaterial = async () => ({
+    material: {
+      id: 7,
+      original_name: '三页讲义.pdf',
+      stored_name: 'sample.pdf',
+      preview_name: null,
+    },
+  });
+  registerReadingAdapters(app, context);
+
+  const infoHandler = routes
+    .get('get /api/courses/:courseId/materials/:materialId/reading-info')
+    .at(-1);
+  const pageHandler = routes
+    .get('get /api/courses/:courseId/materials/:materialId/reading-page/:page')
+    .at(-1);
+
+  const infoRes = response();
+  await infoHandler({ user: { sub: 1 }, params: { courseId: '1', materialId: '7' } }, infoRes);
+  assert.equal(infoRes.body.pages, 3);
+
+  let sentFile = '';
+  await pageHandler(
+    { user: { sub: 1 }, params: { courseId: '1', materialId: '7', page: '2' } },
+    {
+      sendFile(file) {
+        sentFile = file;
+      },
+    },
+  );
+  assert.ok(sentFile);
+  assert.ok((await fs.stat(sentFile)).size > 0);
+
+  await assert.rejects(
+    pageHandler(
+      { user: { sub: 1 }, params: { courseId: '1', materialId: '7', page: '4' } },
+      { sendFile() {} },
+    ),
+    (error) =>
+      error.status === 422 &&
+      error.totalPages === 3 &&
+      /共 3 页/.test(error.message) &&
+      /1 至 3 页/.test(error.message),
+  );
 });

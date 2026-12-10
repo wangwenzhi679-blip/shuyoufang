@@ -153,7 +153,7 @@ export function registerMaterialReadingRoutes(
         const totalPages = await readPdfPageCount(path.join(uploadRoot, material.stored_name));
         if (totalPages && page > totalPages) {
           return res.status(422).json({
-            message: `“${material.original_name || '该 PDF'}”共 ${totalPages} 页，第 ${page} 页超出有效范围`,
+            message: `“${material.original_name || '该 PDF'}”共 ${totalPages} 页，请选择 1 至 ${totalPages} 页`,
             totalPages,
           });
         }

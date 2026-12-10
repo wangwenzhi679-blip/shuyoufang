@@ -244,3 +244,49 @@ test('PDF 章节选页按真实总页数拦截越界写入并保留既有有效�
   assert.equal(updates, 1);
   assert.equal(savedJson, JSON.stringify([{ materialId: 10, startPage: 2, endPage: 2 }]));
 });
+
+test('长 PDF 允许保存第 301 页，拒绝第 302 页并保留单章 300 页上限', async () => {
+  let savedJson = null;
+  let updates = 0;
+  const context = setup({
+    getMaterialPageCount: async () => 301,
+    db: {
+      execute: async (sql, params) => {
+        if (sql.startsWith('SELECT id FROM course_chapters')) return [[{ id: 2 }]];
+        if (sql.startsWith('SELECT id,original_name,stored_name FROM course_materials'))
+          return [[{ id: 10, original_name: '长教材.pdf', stored_name: 'long.pdf' }]];
+        if (sql.startsWith('UPDATE course_chapters SET source_regions_json=?')) {
+          updates++;
+          savedJson = params[0];
+          return [{ affectedRows: 1 }];
+        }
+        if (sql.startsWith('SELECT id,course_id,title'))
+          return [[{ id: 2, course_id: 1, title: '附录', source_regions_json: savedJson }]];
+        throw new Error('Unexpected SQL: ' + sql);
+      },
+    },
+  });
+
+  const ok301 = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: [{ materialId: 10, startPage: 301, endPage: 301 }],
+  });
+  assert.equal(ok301.code, 200);
+  assert.deepEqual(ok301.body.sources, [{ materialId: 10, startPage: 301, endPage: 301 }]);
+  assert.equal(updates, 1);
+
+  const reject302 = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: [{ materialId: 10, startPage: 302, endPage: 302 }],
+  });
+  assert.equal(reject302.code, 422);
+  assert.equal(reject302.body.totalPages, 301);
+  assert.match(reject302.body.message, /共 301 页.*1 至 301 页/);
+  assert.equal(updates, 1);
+
+  const rejectBatch = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: [{ materialId: 10, startPage: 1, endPage: 301 }],
+  });
+  assert.equal(rejectBatch.code, 422);
+  assert.match(rejectBatch.body.message, /最多选择 300 页/);
+  assert.equal(updates, 1);
+  assert.equal(savedJson, JSON.stringify([{ materialId: 10, startPage: 301, endPage: 301 }]));
+});

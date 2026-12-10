@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { courseSchema, chapterSchema, idSchema } from './request-schemas.mjs';
 import { readPdfPageCount } from './pdf-page-count.js';
 
+const MAX_PDF_PAGE_NUMBER = 2000;
+const MAX_CHAPTER_SELECTED_PAGES = 300;
+
 // 在入口既有的鉴权及内容控制中间件之后注册，保持课程权限检查顺序。
 export function registerCourseRoutes(
   app,
@@ -162,8 +165,8 @@ export function registerCourseRoutes(
       const sourceItemSchema = z
         .object({
           materialId: idSchema,
-          startPage: z.coerce.number().int().min(1).max(300).default(1),
-          endPage: z.coerce.number().int().min(1).max(300).default(1),
+          startPage: z.coerce.number().int().min(1).max(MAX_PDF_PAGE_NUMBER).default(1),
+          endPage: z.coerce.number().int().min(1).max(MAX_PDF_PAGE_NUMBER).default(1),
         })
         .refine((item) => item.startPage <= item.endPage, {
           message: '结束页不能小于起始页',
@@ -207,6 +210,7 @@ export function registerCourseRoutes(
           return count;
         };
         normalized = [];
+        const selectedPdfPages = new Map();
         for (const item of sources) {
           const material = byId.get(Number(item.materialId));
           if (!material) return res.status(400).json({ message: '所选资料不属于当前课程' });
@@ -227,10 +231,29 @@ export function registerCourseRoutes(
               });
             }
           }
+          if (isPdf) {
+            const span = item.endPage - item.startPage + 1;
+            if (span > MAX_CHAPTER_SELECTED_PAGES) {
+              return res.status(422).json({
+                message: `单章最多选择 ${MAX_CHAPTER_SELECTED_PAGES} 页 PDF 原页，当前选择了 ${span} 页，请缩小页码范围`,
+              });
+            }
+            const id = Number(item.materialId);
+            const pages = selectedPdfPages.get(id) || new Set();
+            for (let page = item.startPage; page <= item.endPage; page++) pages.add(page);
+            selectedPdfPages.set(id, pages);
+          }
           normalized.push({
             materialId: Number(item.materialId),
             startPage: isPdf ? item.startPage : 1,
             endPage: isPdf ? item.endPage : 1,
+          });
+        }
+        let totalSelectedPages = 0;
+        for (const pages of selectedPdfPages.values()) totalSelectedPages += pages.size;
+        if (totalSelectedPages > MAX_CHAPTER_SELECTED_PAGES) {
+          return res.status(422).json({
+            message: `单章最多选择 ${MAX_CHAPTER_SELECTED_PAGES} 页 PDF 原页，当前共选择 ${totalSelectedPages} 页，请缩小页码范围`,
           });
         }
       }

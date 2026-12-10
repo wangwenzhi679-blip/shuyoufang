@@ -193,3 +193,34 @@ test('鉴权错误不重复付费，取消后不保存总结', async () => {
   await assert.rejects(cancelled.run(), /已取消/);
   assert.equal(cancelled.saved.length, 0);
 });
+
+test('长 PDF 支持解析第 301 页并保留单次 300 页处理上限', async () => {
+  const calls = [];
+  const read = createChapterSummarySource({
+    uploadRoot: process.cwd(),
+    readPdfText: async (_file, options) => {
+      calls.push(options.pageNumbers);
+      return '第 301 页正文';
+    },
+  });
+  const sections = await read(
+    {
+      ...chapter,
+      source_regions_json: [{ materialId: 1, startPage: 301, endPage: 301 }],
+    },
+    [material],
+  );
+  assert.deepEqual(calls, [[301]]);
+  assert.equal(sections[0].content, '第 301 页正文');
+
+  await assert.rejects(
+    read(
+      {
+        ...chapter,
+        source_regions_json: [{ materialId: 1, startPage: 1, endPage: 301 }],
+      },
+      [material],
+    ),
+    (error) => error.status === 422 && /超过 300 页/.test(error.message),
+  );
+});

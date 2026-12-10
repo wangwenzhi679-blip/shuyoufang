@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { requestJson as request } from './api-client.mjs';
 import PaperDialog from './PaperDialog.jsx';
 import {
+  MAX_PDF_PAGE_NUMBER,
   formatChapterSourceSummary,
   isPdfMaterial,
   parseSourceRegions,
@@ -245,7 +246,11 @@ export default function ChapterSourceModal({
                             <input
                               type="number"
                               min={1}
-                              max={pageCounts[material.id] || 300}
+                              max={
+                                pageCounts[material.id]
+                                  ? Math.min(pageCounts[material.id], MAX_PDF_PAGE_NUMBER)
+                                  : MAX_PDF_PAGE_NUMBER
+                              }
                               value={item.startPage}
                               disabled={saving}
                               aria-label={`${material.original_name} 起始页`}
@@ -261,7 +266,11 @@ export default function ChapterSourceModal({
                             <input
                               type="number"
                               min={1}
-                              max={pageCounts[material.id] || 300}
+                              max={
+                                pageCounts[material.id]
+                                  ? Math.min(pageCounts[material.id], MAX_PDF_PAGE_NUMBER)
+                                  : MAX_PDF_PAGE_NUMBER
+                              }
                               value={item.endPage}
                               disabled={saving}
                               aria-label={`${material.original_name} 结束页`}

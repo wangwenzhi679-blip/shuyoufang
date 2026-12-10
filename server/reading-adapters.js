@@ -4,7 +4,7 @@ import { applyChapterCorrections } from './chapter-corrections.js';
 import { registerReading } from './reading.js';
 import path from 'node:path';
 import fs from 'node:fs';
-import { runPdfTool } from './pdf-tools.mjs';
+import { readPdfPageCount } from './pdf-page-count.js';
 import { createPdfPageImages } from './pdf-page-images.js';
 import { registerLearningNotes } from './learning-notes.js';
 
@@ -47,8 +47,7 @@ export function registerReadingAdapters(
     asyncRoute,
     async (req) => {
       const { file } = await readingPdfPath(req);
-      const { stdout } = await runPdfTool('pdfinfo', [file], { timeout: 10000 });
-      const count = Number(stdout.match(/Pages:\s+(\d+)/)?.[1]);
+      const count = await readPdfPageCount(file);
       if (!count) throw new Error('无法读取PDF页数');
       return { pages: count };
     },
@@ -56,7 +55,16 @@ export function registerReadingAdapters(
       const page = Number(req.params.page);
       if (!Number.isInteger(page) || page < 1 || page > 2000)
         throw Object.assign(new Error('页码无效'), { status: 400 });
-      const { material } = await readingPdfPath(req);
+      const { file, material } = await readingPdfPath(req);
+      const totalPages = await readPdfPageCount(file);
+      if (totalPages && page > totalPages) {
+        throw Object.assign(
+          new Error(
+            `“${material.original_name || '该 PDF'}”共 ${totalPages} 页，请选择 1 至 ${totalPages} 页`,
+          ),
+          { status: 422, totalPages },
+        );
+      }
       return material.preview_name
         ? readPreviewPage({ ...material, stored_name: material.preview_name }, page)
         : readOriginalPage(material, page);
