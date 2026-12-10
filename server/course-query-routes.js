@@ -69,7 +69,7 @@ export function registerCourseQueryRoutes(
       const course = await getOwnedCourse(req.user.sub, courseId);
       if (!course) return res.status(404).json({ message: '课程不存在或无权访问' });
       const [chapters] = await db.execute(
-        'SELECT id,course_id,title,description,sort_order,created_at,updated_at,completed_at FROM course_chapters WHERE course_id=? ORDER BY sort_order,id',
+        'SELECT id,course_id,title,description,source_regions_json,sort_order,created_at,updated_at,completed_at FROM course_chapters WHERE course_id=? ORDER BY sort_order,id',
         [course.id],
       );
       const [chapterDrafts] = await db.execute(

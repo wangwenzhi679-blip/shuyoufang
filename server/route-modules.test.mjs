@@ -117,6 +117,53 @@ test('注册校验与邮件服务未配置均在数据库写入前返回', async
   assert.equal(res.code, 503);
 });
 
+test('注册发邮件失败保留待验证状态并允许后续继续验证，重复注册未验证账号提示继续验证', async () => {
+  const { app, routes, context } = fixture();
+  let mode = 'mailFail';
+  context.serviceSettings = { configured: () => true };
+  context.sendCode = async () => {
+    throw new Error('SMTP connection refused');
+  };
+  context.db = {
+    execute: async (sql) => {
+      if (sql.startsWith('INSERT INTO users')) {
+        if (mode === 'dupUnverified') {
+          const err = new Error('dup');
+          err.code = 'ER_DUP_ENTRY';
+          throw err;
+        }
+        return [{ insertId: 42 }];
+      }
+      if (sql.startsWith('SELECT email,email_verified_at,status FROM users')) {
+        return [[{ email: 'student@example.com', email_verified_at: null, status: 'active' }]];
+      }
+      throw new Error('Unexpected SQL: ' + sql);
+    },
+  };
+  registerAuthRoutes(app, context);
+  const handler = routes.get('post /api/auth/register').at(-1);
+  const payload = {
+    account: 'student01',
+    email: 'student@example.com',
+    nickname: '同学',
+    password: 'password01',
+  };
+
+  let res = response();
+  await handler({ body: payload }, res);
+  assert.equal(res.code, 202);
+  assert.equal(res.body.verificationRequired, true);
+  assert.equal(res.body.mailDeliveryFailed, true);
+  assert.equal(res.body.email, 'student@example.com');
+
+  mode = 'dupUnverified';
+  res = response();
+  await handler({ body: payload }, res);
+  assert.equal(res.code, 409);
+  assert.equal(res.body.needsEmailVerification, true);
+  assert.equal(res.body.email, 'student@example.com');
+});
+
 test('课程归属控制失败时停止查询；资料读取拒绝无归属课程', async () => {
   const { app, routes, context } = fixture();
   const data = createCourseData({ db: context.db, contentControl: context.contentControl });

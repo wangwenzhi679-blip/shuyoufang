@@ -1282,6 +1282,22 @@ export function CourseWorkspace({
                 onDeleteMaterial={deleteMaterial}
                 onOpenMaterialPreview={openMaterialPreview}
                 onOpenMaterialFile={openMaterialFile}
+                onOpenReview={() => showView('wrong-review')}
+                onChapterSourcesUpdated={(updatedChapter) => {
+                  if (!updatedChapter?.id) return;
+                  setActiveCourse((current) =>
+                    current
+                      ? {
+                          ...current,
+                          chapters: (current.chapters || []).map((item) =>
+                            Number(item.id) === Number(updatedChapter.id)
+                              ? { ...item, ...updatedChapter }
+                              : item,
+                          ),
+                        }
+                      : current,
+                  );
+                }}
                 onAskAssistant={(course, chapter, excerpt) => {
                   const key = `scholar-assistant:${user.id}`;
                   sessionStorage.setItem(`${key}:course`, String(course.id));

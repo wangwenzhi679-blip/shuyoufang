@@ -725,10 +725,14 @@ export class AssistantSessions {
       const courseId = parse(positive, req.query.courseId);
       await this.assertCourse(req.user.sub, courseId);
       const [chapters] = await this.db.execute(
-        'SELECT id,title FROM course_chapters WHERE course_id=? ORDER BY sort_order,id',
+        'SELECT id,title,source_regions_json FROM course_chapters WHERE course_id=? ORDER BY sort_order,id',
         [courseId],
       );
-      return { chapters };
+      const [materials] = await this.db.execute(
+        "SELECT id,original_name,mime_type,size_bytes,CHAR_LENGTH(COALESCE(extracted_text,'')) AS text_length FROM course_materials WHERE course_id=? ORDER BY created_at,id",
+        [courseId],
+      );
+      return { chapters, materials };
     });
     route('get', '/threads', (req) => this.list(req.user.sub, req.query));
     route('post', '/threads', (req) => this.create(req.user.sub, req.body));

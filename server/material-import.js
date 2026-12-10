@@ -1,3 +1,12 @@
+export async function ensureMaterialPreviewColumn(db) {
+  const [columns] = await db.query("SHOW COLUMNS FROM course_materials LIKE 'preview_name'");
+  if (!columns.length) {
+    await db.query(
+      'ALTER TABLE course_materials ADD COLUMN preview_name VARCHAR(255) NULL AFTER size_bytes',
+    );
+  }
+}
+
 export async function saveMaterials(db, courseId, parsedFiles, afterInsert) {
   const connection = await db.getConnection();
   try {

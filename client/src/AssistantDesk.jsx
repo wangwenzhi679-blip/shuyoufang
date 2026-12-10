@@ -1,4 +1,6 @@
 import PaperDialog from './PaperDialog.jsx';
+import ChapterSourceModal from './ChapterSourceModal.jsx';
+import { formatChapterSourceSummary } from './chapter-source.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import AssistantWorkspace from './AssistantWorkspace.jsx';
 import { activePreferences, listenPreferences, registerAccountGuard } from './account-state.js';
@@ -23,7 +25,9 @@ export default function AssistantDesk({
       : String(courses[0]?.id || '');
   });
   const [chapters, setChapters] = useState([]),
-    [chapterId, setChapterId] = useState('');
+    [materials, setMaterials] = useState([]),
+    [chapterId, setChapterId] = useState(''),
+    [sourcePickerOpen, setSourcePickerOpen] = useState(false);
   const [threads, setThreads] = useState([]),
     [hasMore, setHasMore] = useState(false),
     [page, setPage] = useState(1);
@@ -176,6 +180,7 @@ export default function AssistantDesk({
       selected.current = null;
       setDetail(null);
       setChapters([]);
+      setMaterials([]);
       setThreads([]);
       setChapterId('');
       setQuestion('');
@@ -252,6 +257,7 @@ export default function AssistantDesk({
       const scope = await api('scope?courseId=' + courseId);
       if (current !== epoch.current) return;
       setChapters(scope.chapters);
+      setMaterials(scope.materials || []);
       const oldKey = 'math-auth-assistant-conversations:' + userId;
       if (!localStorage.getItem(key + ':migrated:' + courseId)) {
         try {
@@ -553,8 +559,42 @@ export default function AssistantDesk({
         onSource={source}
         onCourses={onCourses}
         onOpenNotes={onOpenNotes}
+        chapterSourceSummary={
+          chapterId
+            ? formatChapterSourceSummary(
+                chapters.find((item) => String(item.id) === String(chapterId)),
+                materials,
+              )
+            : ''
+        }
+        onEditChapterSources={
+          chapterId && materials.length ? () => setSourcePickerOpen(true) : undefined
+        }
         Answer={Answer}
       />
+      {sourcePickerOpen &&
+        chapterId &&
+        chapters.some((item) => String(item.id) === String(chapterId)) && (
+          <ChapterSourceModal
+            token={token}
+            courseId={Number(courseId)}
+            chapter={chapters.find((item) => String(item.id) === String(chapterId))}
+            materials={materials}
+            onClose={() => setSourcePickerOpen(false)}
+            onSaved={(updatedChapter) => {
+              if (!updatedChapter?.id) return;
+              setChapters((current) =>
+                current.map((item) =>
+                  Number(item.id) === Number(updatedChapter.id)
+                    ? { ...item, ...updatedChapter }
+                    : item,
+                ),
+              );
+              setError('');
+              setNotice('已更新本章资料来源，现在可以直接重新提问。');
+            }}
+          />
+        )}
       {dialog && (
         <ScholarDialog
           title={

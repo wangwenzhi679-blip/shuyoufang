@@ -3,9 +3,11 @@ import { PDFDocument } from 'pdf-lib';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { ensureMaterialPreviewColumn } from './material-import.js';
 const fail = (message, status = 409) => Object.assign(new Error(message), { status });
 const tables = { course: 'courses', material: 'course_materials' };
 export async function ensureAdminContent(db) {
+  await ensureMaterialPreviewColumn(db);
   for (const table of Object.values(tables)) {
     const [columns] = await db.query(`SHOW COLUMNS FROM ${table}`);
     for (const [name, type] of [

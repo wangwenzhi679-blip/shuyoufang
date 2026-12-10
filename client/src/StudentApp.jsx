@@ -131,17 +131,41 @@ export function App() {
 
   const submitAuth = async (values) => {
     if (mode === 'login') {
-      const data = await request('auth/login', { method: 'POST', body: values });
-      await openSession(data);
+      try {
+        const data = await request('auth/login', { method: 'POST', body: values });
+        await openSession(data);
+      } catch (error) {
+        if (error?.data?.needsEmailVerification) {
+          setPendingEmail(error.data.email || '');
+          setMode('verify');
+          setMessage('该账号尚未完成邮箱验证，请输入验证码或点击“重发验证码”。');
+          return;
+        }
+        throw error;
+      }
       return;
     }
     if (mode === 'register') {
       const { confirmPassword, ...registerData } = values;
       if (registerData.password !== confirmPassword) throw new Error('两次输入的密码不一致');
-      const data = await request('auth/register', { method: 'POST', body: registerData });
-      setPendingEmail(data.email);
-      setMode('verify');
-      setMessage('验证码已发送，请到邮箱查收。');
+      try {
+        const data = await request('auth/register', { method: 'POST', body: registerData });
+        setPendingEmail(data.email || registerData.email);
+        setMode('verify');
+        setMessage(
+          data.mailDeliveryFailed
+            ? data.message || '账号已创建，但验证邮件发送失败，请稍后重发验证码。'
+            : '验证码已发送，请到邮箱查收。',
+        );
+      } catch (error) {
+        if (error?.data?.needsEmailVerification) {
+          setPendingEmail(error.data.email || registerData.email);
+          setMode('verify');
+          setMessage(error.message);
+          return;
+        }
+        throw error;
+      }
       return;
     }
     if (mode === 'verify') {
@@ -191,6 +215,13 @@ export function App() {
     setMessage('验证码已发送，请查看邮箱。');
   };
 
+  const resendVerificationCode = async (email) => {
+    if (!email) throw new Error('请先填写邮箱');
+    const data = await request('auth/resend-verification', { method: 'POST', body: { email } });
+    setPendingEmail(email);
+    setMessage(data.message || '验证码已重新发送，请查看邮箱。');
+  };
+
   useEffect(() => {
     if (!(user && dashboard && Workspace)) document.title = DEFAULT_TITLE;
   }, [user, dashboard, Workspace]);
@@ -223,6 +254,7 @@ export function App() {
         message={message}
         submit={submitAuth}
         requestLoginCode={requestLoginCode}
+        resendVerificationCode={resendVerificationCode}
       />
     </>
   );

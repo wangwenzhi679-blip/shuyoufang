@@ -53,9 +53,9 @@ function setup(overrides = {}) {
   };
 }
 
-test('六个课程写入接口全部保留鉴权中间件', () => {
+test('七个课程写入接口全部保留鉴权中间件', () => {
   const { routes, auth } = setup();
-  assert.equal(routes.size, 6);
+  assert.equal(routes.size, 7);
   for (const handlers of routes.values()) assert.equal(handlers[0], auth);
 });
 
@@ -130,4 +130,65 @@ test('章节排序成功提交，写入失败回滚，两种情况均释放连�
     assert.equal(events.at(-1), 'release');
     assert.deepEqual(events[1], [1, 2, 1]);
   }
+});
+
+test('章节来源设置校验页码与课程归属，并支持指定与清空恢复自动匹配', async () => {
+  let savedJson = 'unset';
+  const context = setup({
+    db: {
+      execute: async (sql, params) => {
+        if (sql.startsWith('SELECT id FROM course_chapters')) return [[{ id: 2 }]];
+        if (sql.startsWith('SELECT id,stored_name FROM course_materials'))
+          return [
+            [
+              { id: 10, stored_name: 'lecture.pdf' },
+              { id: 11, stored_name: 'notes.docx' },
+            ],
+          ];
+        if (sql.startsWith('UPDATE course_chapters SET source_regions_json=?')) {
+          savedJson = params[0];
+          return [{ affectedRows: 1 }];
+        }
+        if (sql.startsWith('SELECT id,course_id,title'))
+          return [[{ id: 2, course_id: 1, title: '第一章', source_regions_json: savedJson }]];
+        throw new Error('Unexpected SQL: ' + sql);
+      },
+    },
+  });
+
+  const reversed = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: [{ materialId: 10, startPage: 5, endPage: 2 }],
+  });
+  assert.equal(reversed.code, 400);
+
+  const foreign = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: [{ materialId: 999, startPage: 1, endPage: 2 }],
+  });
+  assert.equal(foreign.code, 400);
+
+  const saved = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: [
+      { materialId: 10, startPage: 2, endPage: 4 },
+      { materialId: 11, startPage: 3, endPage: 6 },
+    ],
+  });
+  assert.equal(saved.code, 200);
+  assert.deepEqual(saved.body.sources, [
+    { materialId: 10, startPage: 2, endPage: 4 },
+    { materialId: 11, startPage: 1, endPage: 1 },
+  ]);
+  assert.equal(
+    savedJson,
+    JSON.stringify([
+      { materialId: 10, startPage: 2, endPage: 4 },
+      { materialId: 11, startPage: 1, endPage: 1 },
+    ]),
+  );
+
+  const cleared = await context.call('put /api/courses/:courseId/chapters/:chapterId/sources', {
+    sources: null,
+  });
+  assert.equal(cleared.code, 200);
+  assert.equal(savedJson, null);
+  assert.deepEqual(cleared.body.sources, []);
 });

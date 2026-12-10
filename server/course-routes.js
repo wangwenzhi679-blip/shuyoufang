@@ -76,7 +76,7 @@ export function registerCourseRoutes(
         [courseId, parsed.data.title, parsed.data.description, positions[0].next_order],
       );
       const [rows] = await db.execute(
-        'SELECT id,course_id,title,description,sort_order,created_at,updated_at,completed_at FROM course_chapters WHERE id=?',
+        'SELECT id,course_id,title,description,source_regions_json,sort_order,created_at,updated_at,completed_at FROM course_chapters WHERE id=?',
         [result.insertId],
       );
       res.status(201).json({ chapter: rows[0] });
@@ -141,10 +141,71 @@ export function registerCourseRoutes(
       );
       if (!result.affectedRows) return res.status(404).json({ message: '章节不存在' });
       const [rows] = await db.execute(
-        'SELECT id,course_id,title,description,sort_order,created_at,updated_at,completed_at FROM course_chapters WHERE id=?',
+        'SELECT id,course_id,title,description,source_regions_json,sort_order,created_at,updated_at,completed_at FROM course_chapters WHERE id=?',
         [chapterId],
       );
       res.json({ chapter: rows[0] });
+    }),
+  );
+
+  app.put(
+    '/api/courses/:courseId/chapters/:chapterId/sources',
+    auth,
+    asyncRoute(async (req, res) => {
+      const courseId = parseId(res, req.params.courseId);
+      const chapterId = parseId(res, req.params.chapterId);
+      if (!courseId || !chapterId) return;
+      const sourceItemSchema = z
+        .object({
+          materialId: idSchema,
+          startPage: z.coerce.number().int().min(1).max(300).default(1),
+          endPage: z.coerce.number().int().min(1).max(300).default(1),
+        })
+        .refine((item) => item.startPage <= item.endPage, {
+          message: '结束页不能小于起始页',
+        });
+      const parsed = z
+        .object({
+          sources: z.array(sourceItemSchema).max(50).nullable(),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) return validationError(res, parsed);
+      const course = await getOwnedCourse(req.user.sub, courseId);
+      if (!course) return res.status(404).json({ message: '课程不存在或无权访问' });
+      const [existing] = await db.execute(
+        'SELECT id FROM course_chapters WHERE id=? AND course_id=? LIMIT 1',
+        [chapterId, courseId],
+      );
+      if (!existing.length) return res.status(404).json({ message: '章节不存在' });
+      const sources = parsed.data.sources?.length ? parsed.data.sources : null;
+      let normalized = null;
+      if (sources) {
+        const [materials] = await db.execute(
+          'SELECT id,stored_name FROM course_materials WHERE course_id=?',
+          [courseId],
+        );
+        const byId = new Map(materials.map((item) => [Number(item.id), item]));
+        normalized = [];
+        for (const item of sources) {
+          const material = byId.get(Number(item.materialId));
+          if (!material) return res.status(400).json({ message: '所选资料不属于当前课程' });
+          const isPdf = /\.pdf$/i.test(material.stored_name || '');
+          normalized.push({
+            materialId: Number(item.materialId),
+            startPage: isPdf ? item.startPage : 1,
+            endPage: isPdf ? item.endPage : 1,
+          });
+        }
+      }
+      await db.execute(
+        'UPDATE course_chapters SET source_regions_json=? WHERE id=? AND course_id=?',
+        [normalized ? JSON.stringify(normalized) : null, chapterId, courseId],
+      );
+      const [rows] = await db.execute(
+        'SELECT id,course_id,title,description,source_regions_json,sort_order,created_at,updated_at,completed_at FROM course_chapters WHERE id=?',
+        [chapterId],
+      );
+      res.json({ chapter: rows[0], sources: normalized || [] });
     }),
   );
 

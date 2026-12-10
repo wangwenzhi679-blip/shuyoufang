@@ -51,7 +51,18 @@ export function registerAuthRoutes(
           [account, email, nickname, grade, await bcrypt.hash(password, 12)],
         );
         const user = { id: result.insertId, email };
-        await sendCode(user, 'verify_email');
+        try {
+          await sendCode(user, 'verify_email');
+        } catch (mailError) {
+          return res.status(202).json({
+            message: '账号已创建，但验证邮件发送失败，请稍后点击“重发验证码”完成验证',
+            account,
+            email,
+            verificationRequired: true,
+            mailDeliveryFailed: true,
+            mailError: mailError?.message || '邮件发送失败',
+          });
+        }
         res.status(201).json({
           message: '验证码已发送到邮箱，请完成验证',
           account,
@@ -59,8 +70,20 @@ export function registerAuthRoutes(
           verificationRequired: true,
         });
       } catch (error) {
-        if (error.code === 'ER_DUP_ENTRY')
+        if (error.code === 'ER_DUP_ENTRY') {
+          const [existing] = await db.execute(
+            "SELECT email,email_verified_at,status FROM users WHERE account=? AND email=? AND status='active' LIMIT 1",
+            [account, email],
+          );
+          if (existing[0] && !existing[0].email_verified_at) {
+            return res.status(409).json({
+              message: '该账号已注册但尚未完成邮箱验证，请继续验证或重发验证码',
+              needsEmailVerification: true,
+              email: existing[0].email,
+            });
+          }
           return res.status(409).json({ message: '账号或邮箱已被使用' });
+        }
         throw error;
       }
     }),

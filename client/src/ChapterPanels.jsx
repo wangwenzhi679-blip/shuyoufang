@@ -85,6 +85,8 @@ export function ChapterSummaryPanel({
   chapter,
   summary,
   hasMaterials,
+  sourceSummary,
+  onEditSources,
   onGenerate,
   token,
   course,
@@ -136,6 +138,16 @@ export function ChapterSummaryPanel({
           <div className="summary-mark">AI</div>
           <h3>生成本章摘要与知识点</h3>
           <p>AI 会依据本章对应的课程资料进行整理，生成结果会自动保存。</p>
+          {sourceSummary && (
+            <p className="chapter-source-inline">
+              <span>当前来源：{sourceSummary}</span>
+              {onEditSources && (
+                <button type="button" className="text-button" onClick={onEditSources}>
+                  选择资料和页码
+                </button>
+              )}
+            </p>
+          )}
           <button
             className="create-course"
             type="button"
@@ -152,13 +164,20 @@ export function ChapterSummaryPanel({
               <p className="eyebrow">AI 章节总结</p>
               <small>更新于 {formatDateTime(summary.updatedAt)}</small>
             </div>
-            <button
-              className="outline-button"
-              type="button"
-              onClick={() => setRequirementsOpen(true)}
-            >
-              重新生成
-            </button>
+            <div className="chapter-summary-actions">
+              {onEditSources && (
+                <button className="outline-button" type="button" onClick={onEditSources}>
+                  选择资料和页码
+                </button>
+              )}
+              <button
+                className="outline-button"
+                type="button"
+                onClick={() => setRequirementsOpen(true)}
+              >
+                重新生成
+              </button>
+            </div>
           </header>
           <NoteExcerpt
             onView={onViewNote}

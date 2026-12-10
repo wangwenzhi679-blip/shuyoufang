@@ -63,5 +63,6 @@ jobs:
           server/generation-delete.test.mjs
           server/user-ai-context.test.mjs
           server/pdf-cover.test.mjs
+          server/material-schema.test.mjs
       - name: Build frontend
         run: npm --prefix client run build

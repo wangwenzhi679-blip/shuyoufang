@@ -1,8 +1,8 @@
 import { API_ROOT } from './api-base.mjs';
 import { withAdminHelp } from '../../shared/error-help.mjs';
 
-const responseError = (message, status) =>
-  Object.assign(new Error(status === 401 ? message : withAdminHelp(message)), { status });
+const responseError = (message, status, data) =>
+  Object.assign(new Error(status === 401 ? message : withAdminHelp(message)), { status, data });
 
 const unauthorizedListeners = new Set();
 
@@ -62,7 +62,7 @@ async function readJson(response, errorMessage) {
       throw responseError(message, response.status);
     }
   }
-  if (!response.ok) throw responseError(data?.message || errorMessage, response.status);
+  if (!response.ok) throw responseError(data?.message || errorMessage, response.status, data);
   return data;
 }
 

@@ -51,17 +51,19 @@ export function createAssistantPageSource({
     for (const [id, selected] of groups) {
       signal?.throwIfAborted();
       const material = materials.find((item) => Number(item.id) === id);
-      if (
-        !material?.stored_name ||
-        path.basename(material.stored_name) !== material.stored_name ||
-        path.extname(material.stored_name).toLowerCase() !== '.pdf'
-      )
+      if (!material?.stored_name || path.basename(material.stored_name) !== material.stored_name)
         throw fail('章节关联的原 PDF 不存在，请重新导入或划分章节');
       const corrected = corrections.find(
         (s) => Number(s.materialId) === id && s.corrected && s.content?.trim(),
       );
       if (corrected) {
         sections.push(corrected);
+        continue;
+      }
+      if (path.extname(material.stored_name).toLowerCase() !== '.pdf') {
+        const text = String(material.extracted_text || '').trim();
+        if (!text) throw fail('章节关联的资料没有可用文字，请检查导入结果后重试');
+        sections.push({ materialId: id, name: material.original_name, content: text });
         continue;
       }
       const total = selected ? selected.size : await pageCount(material, signal);

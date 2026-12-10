@@ -26,6 +26,7 @@ export default function AuthScreen({
   message,
   submit,
   requestLoginCode,
+  resendVerificationCode,
 }) {
   const fields =
     mode === 'login'
@@ -119,7 +120,14 @@ export default function AuthScreen({
             initialEmail={mode === 'register' ? '' : pendingEmail}
             button={authMeta[mode].button}
             submit={submit}
-            requestLoginCode={mode === 'loginCode' ? requestLoginCode : undefined}
+            requestCode={
+              mode === 'loginCode'
+                ? requestLoginCode
+                : mode === 'verify'
+                  ? resendVerificationCode
+                  : undefined
+            }
+            requestCodeLabel={mode === 'verify' ? '重发验证码' : '获取验证码'}
           />
           {message && (
             <p className="auth-status" role="status">
@@ -137,9 +145,16 @@ export default function AuthScreen({
                 </button>
               </>
             ) : (
-              <button type="button" className="text-button" onClick={() => setMode('login')}>
-                返回登录
-              </button>
+              <>
+                {mode === 'register' && (
+                  <button type="button" className="text-button" onClick={() => setMode('verify')}>
+                    已有待验证账号？去验证邮箱
+                  </button>
+                )}
+                <button type="button" className="text-button" onClick={() => setMode('login')}>
+                  返回登录
+                </button>
+              </>
             )}
           </div>
         </main>
@@ -182,7 +197,15 @@ export default function AuthScreen({
     </div>
   );
 }
-function AuthForm({ mode, fields, initialEmail, button, submit, requestLoginCode }) {
+function AuthForm({
+  mode,
+  fields,
+  initialEmail,
+  button,
+  submit,
+  requestCode,
+  requestCodeLabel = '获取验证码',
+}) {
   const [values, setValues] = useState({ email: initialEmail || '' });
   const [visiblePasswords, setVisiblePasswords] = useState({});
   const [error, setError] = useState('');
@@ -227,11 +250,11 @@ function AuthForm({ mode, fields, initialEmail, button, submit, requestLoginCode
       setError(reason.message);
     }
   };
-  const sendLoginCode = async () => {
+  const sendCodeAction = async () => {
     setError('');
     try {
       if (!values.email) throw new Error('请先填写邮箱');
-      await requestLoginCode(values.email);
+      await requestCode(values.email);
       setCountdown(60);
     } catch (reason) {
       setError(reason.message);
@@ -293,16 +316,16 @@ function AuthForm({ mode, fields, initialEmail, button, submit, requestLoginCode
                 <option key={grade}>{grade}</option>
               ))}
             </select>
-          ) : field === 'code' && requestLoginCode ? (
+          ) : field === 'code' && requestCode ? (
             <div className="code-input-row">
               {input(field)}
               <button
                 type="button"
                 className="code-request"
                 disabled={countdown > 0}
-                onClick={sendLoginCode}
+                onClick={sendCodeAction}
               >
-                {countdown ? `${countdown}s` : '获取验证码'}
+                {countdown ? `${countdown}s` : requestCodeLabel}
               </button>
             </div>
           ) : field === 'password' || field === 'confirmPassword' ? (

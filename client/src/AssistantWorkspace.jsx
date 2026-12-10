@@ -287,6 +287,8 @@ export default function AssistantWorkspace({
   onSource,
   onCourses,
   onOpenNotes,
+  chapterSourceSummary,
+  onEditChapterSources,
   Answer,
 }) {
   const input = useRef(null),
@@ -518,13 +520,26 @@ export default function AssistantWorkspace({
                   <span>{scopeTitle}</span>
                 </p>
               </div>
-              <span
-                className={`scholar-context-badge${asking ? ' is-reading' : ''}`}
-                role={asking ? 'status' : undefined}
-              >
-                <ScholarIcon kind="book" />
-                {asking ? '正在研读' : '依据课程资料'}
-              </span>
+              <div className="scholar-context-actions">
+                <span
+                  className={`scholar-context-badge${asking ? ' is-reading' : ''}`}
+                  role={asking ? 'status' : undefined}
+                  title={chapterSourceSummary || undefined}
+                >
+                  <ScholarIcon kind="book" />
+                  {asking ? '正在研读' : chapterSourceSummary || '依据课程资料'}
+                </span>
+                {onEditChapterSources && (
+                  <button
+                    type="button"
+                    className="scholar-source-picker-btn"
+                    disabled={working || loading}
+                    onClick={onEditChapterSources}
+                  >
+                    选择资料和页码
+                  </button>
+                )}
+              </div>
             </header>
             <div
               className="scholar-conversation"
@@ -767,7 +782,16 @@ export default function AssistantWorkspace({
               </form>
               {error && (
                 <p className="scholar-error" role="alert">
-                  {error}
+                  <span>{error}</span>
+                  {onEditChapterSources && (
+                    <button
+                      type="button"
+                      className="text-button scholar-error-action"
+                      onClick={onEditChapterSources}
+                    >
+                      选择资料和页码
+                    </button>
+                  )}
                 </p>
               )}
               {notice && (

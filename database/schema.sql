@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS course_materials (
   stored_name VARCHAR(255) NOT NULL,
   mime_type VARCHAR(120) NOT NULL DEFAULT '',
   size_bytes BIGINT UNSIGNED NOT NULL,
+  preview_name VARCHAR(255) NULL,
   extracted_text LONGTEXT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,

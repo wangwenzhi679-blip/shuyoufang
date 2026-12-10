@@ -1,6 +1,7 @@
 import { requestJson as request } from './api-client.mjs';
 import WrongQuestionNote from './WrongQuestionNote.jsx';
 import PaperDialog from './PaperDialog.jsx';
+import { SchedulePicker } from './ReviewSchedules.jsx';
 import { registerAccountGuard } from './account-state.js';
 import {
   questionTypeLabel,
@@ -101,6 +102,7 @@ export function PracticeAnswering({
   onComplete,
   onSaveProgress,
   onReadChapter,
+  onOpenReview,
 }) {
   const draftKey = `math-auth-draft-${userId}-${practice.id}`;
   const localDraft = (() => {
@@ -134,6 +136,10 @@ export function PracticeAnswering({
     ),
   );
   const [addingWrong, setAddingWrong] = useState(null);
+  const [collectingAllWrong, setCollectingAllWrong] = useState(false);
+  const [schedulingWrong, setSchedulingWrong] = useState(false);
+  const [scheduleIds, setScheduleIds] = useState(null);
+  const [wrongStatus, setWrongStatus] = useState('');
   const [wrongError, setWrongError] = useState('');
   const [completing, setCompleting] = useState(false);
   const flushProgress = () => {
@@ -197,6 +203,9 @@ export function PracticeAnswering({
       ]),
     );
     setOnlyWrong(false);
+    setWrongStatus('');
+    setWrongError('');
+    setScheduleIds(null);
     setAnswers(freshAnswers);
     setGradedAttempt(null);
     saveProgress(freshAnswers);
@@ -260,6 +269,64 @@ export function PracticeAnswering({
       setAddingWrong(null);
     }
   };
+  const wrongIndices = gradedAttempt
+    ? (gradedAttempt.answers || [])
+        .filter((item) => item?.answered && !item.correct)
+        .map((item) => Number(item.questionIndex))
+        .filter((index) => Number.isInteger(index) && practice.questions?.[index])
+    : [];
+  const allWrongCollected =
+    wrongIndices.length > 0 && wrongIndices.every((index) => Boolean(addedWrong[index]));
+  const collectAllWrong = async () => {
+    if (!gradedAttempt?.id || !wrongIndices.length) return [];
+    const collectedIndices = [];
+    for (const index of wrongIndices) {
+      await ensureWrongCollected(index);
+      collectedIndices.push(index);
+    }
+    return collectedIndices;
+  };
+  const handleCollectAllWrong = async () => {
+    if (collectingAllWrong || schedulingWrong || !wrongIndices.length) return;
+    setCollectingAllWrong(true);
+    setWrongError('');
+    setWrongStatus('');
+    try {
+      await collectAllWrong();
+      setWrongStatus(`已将本次 ${wrongIndices.length} 道错题收录到错题本。`);
+    } catch (reason) {
+      setWrongError(reason.message);
+    } finally {
+      setCollectingAllWrong(false);
+    }
+  };
+  const handleScheduleReview = async () => {
+    if (collectingAllWrong || schedulingWrong || !wrongIndices.length) return;
+    setSchedulingWrong(true);
+    setWrongError('');
+    setWrongStatus('');
+    try {
+      await collectAllWrong();
+      const targetQuestionIds = new Set(
+        wrongIndices.map((index) => Number(practice.questions?.[index]?.id)).filter(Boolean),
+      );
+      const data = await request('wrong-questions', {
+        token,
+        errorMessage: '读取已收录错题失败',
+      });
+      const matchedIds = (data.questions || [])
+        .filter((item) => targetQuestionIds.has(Number(item.question_id)) && !item.mastered)
+        .map((item) => Number(item.id));
+      if (!matchedIds.length) {
+        throw new Error('未能定位到本次错题，请前往错题复习查看');
+      }
+      setScheduleIds(matchedIds);
+    } catch (reason) {
+      setWrongError(reason.message);
+    } finally {
+      setSchedulingWrong(false);
+    }
+  };
   return (
     <section className="practice-answering">
       <header className="practice-answering-header">
@@ -280,6 +347,19 @@ export function PracticeAnswering({
               {saveState}
             </small>
           )}
+          {wrongStatus && (
+            <p className="practice-save-state" role="status">
+              {wrongStatus}
+              {onOpenReview && (
+                <>
+                  {' '}
+                  <button type="button" className="text-button" onClick={onOpenReview}>
+                    前往错题复习
+                  </button>
+                </>
+              )}
+            </p>
+          )}
           {wrongError && <p className="form-error">{wrongError}</p>}
         </div>
       </header>
@@ -293,10 +373,49 @@ export function PracticeAnswering({
             />
             只看错题和未答题
           </label>
+          {wrongIndices.length > 0 && (
+            <>
+              <button
+                type="button"
+                disabled={allWrongCollected || collectingAllWrong || schedulingWrong}
+                onClick={handleCollectAllWrong}
+              >
+                {allWrongCollected
+                  ? `已收录本次错题（${wrongIndices.length}）`
+                  : collectingAllWrong
+                    ? '正在收录…'
+                    : `收录本次错题（${wrongIndices.length}）`}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={collectingAllWrong || schedulingWrong}
+                onClick={handleScheduleReview}
+              >
+                {schedulingWrong ? '准备安排复习…' : '安排复习'}
+              </button>
+            </>
+          )}
           <button type="button" onClick={onReadChapter}>
             复习本章资料
           </button>
         </div>
+      )}
+      {scheduleIds && (
+        <SchedulePicker
+          token={token}
+          ids={scheduleIds}
+          onClose={() => setScheduleIds(null)}
+          onSaved={(result) => {
+            const count = scheduleIds.length;
+            setScheduleIds(null);
+            setWrongStatus(
+              result?.created
+                ? `已为本次 ${count} 道错题安排 ${result.created} 条复习日程。`
+                : `本次 ${count} 道错题已在所选日期安排复习。`,
+            );
+          }}
+        />
       )}
       <div className="answer-question-list">
         {(practice.questions || []).map((question, index) => {

@@ -4,6 +4,8 @@ import PaperDialog from './PaperDialog.jsx';
 import RecoveryBoundary from './RecoveryBoundary.jsx';
 import { startChapterIllustration } from './ChapterIllustration.jsx';
 import ChapterSourceEditor from './ChapterSourceEditor';
+import ChapterSourceModal from './ChapterSourceModal.jsx';
+import { formatChapterSourceSummary } from './chapter-source.mjs';
 import { formatDateTime } from './date-format.mjs';
 import { ReadingArea, PagedMaterialReader, readingApi } from './Reading';
 import { useEffect, useRef, useState } from 'react';
@@ -62,6 +64,8 @@ function CourseContent({
   onDeleteMaterial,
   onOpenMaterialPreview,
   onOpenMaterialFile,
+  onOpenReview,
+  onChapterSourcesUpdated,
   onAskAssistant,
 }) {
   const learningRoot = useRef(null);
@@ -77,6 +81,7 @@ function CourseContent({
   const [uploadError, setUploadError] = useState('');
   const [chapterRequirementsOpen, setChapterRequirementsOpen] = useState(false);
   const [chapterRequirements, setChapterRequirements] = useState('');
+  const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
   const [drafts, setDrafts] = useState(courseData.chapterDrafts || []);
   const [preview, setPreview] = useState(null);
   const [documentPreview, setDocumentPreview] = useState(null);
@@ -726,6 +731,13 @@ function CourseContent({
                       chapter={selectedChapter}
                       summary={selectedSummary}
                       hasMaterials={Boolean(courseData.materials?.length)}
+                      sourceSummary={formatChapterSourceSummary(
+                        selectedChapter,
+                        courseData.materials,
+                      )}
+                      onEditSources={
+                        courseData.materials?.length ? () => setSourcePickerOpen(true) : undefined
+                      }
                       onGenerate={onGenerateChapterSummary}
                     />
                   ) : activeTab === 'practice' ? (
@@ -741,6 +753,7 @@ function CourseContent({
                       <PracticeAnswering
                         token={token}
                         onReadChapter={() => setActiveTab('materials')}
+                        onOpenReview={onOpenReview}
                         practice={activePractice}
                         userId={userId}
                         onSaveProgress={(answers) =>
@@ -811,6 +824,21 @@ function CourseContent({
                           if (m) readMaterial(m, mark.position.page, mark.position);
                         }}
                       >
+                        <div className="chapter-source-bar">
+                          <span>
+                            本章来源：
+                            {formatChapterSourceSummary(selectedChapter, courseData.materials)}
+                          </span>
+                          {courseData.materials?.length > 0 && (
+                            <button
+                              type="button"
+                              className="text-button"
+                              onClick={() => setSourcePickerOpen(true)}
+                            >
+                              选择资料和页码
+                            </button>
+                          )}
+                        </div>
                         <div className="chapter-sections">
                           {chapterContent.sections.map((section, index) => (
                             <article key={`${section.materialId}-${index}`}>
@@ -846,7 +874,18 @@ function CourseContent({
                     ) : (
                       <div className="reading-state">
                         <strong>暂未定位到本章内容</strong>
-                        <p>可以调整章节名称后重试，或从资料库打开原资料阅读。</p>
+                        <p>
+                          可以点击“选择资料和页码”直接指定本章对应的资料与页码，或从资料库打开原资料阅读。
+                        </p>
+                        {courseData.materials?.length > 0 && (
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() => setSourcePickerOpen(true)}
+                          >
+                            选择资料和页码
+                          </button>
+                        )}
                         <button type="button" onClick={() => readChapter(selectedChapter)}>
                           重新展开
                         </button>
@@ -1146,6 +1185,19 @@ function CourseContent({
             )}
           </PaperDialog>
         </div>
+      )}
+      {sourcePickerOpen && selectedChapter && (
+        <ChapterSourceModal
+          token={token}
+          courseId={courseData.course.id}
+          chapter={selectedChapter}
+          materials={courseData.materials || []}
+          onClose={() => setSourcePickerOpen(false)}
+          onSaved={async (updatedChapter) => {
+            onChapterSourcesUpdated?.(updatedChapter);
+            await readChapter(updatedChapter || selectedChapter);
+          }}
+        />
       )}
       {documentPreview && (
         <section className="material-reader-page">

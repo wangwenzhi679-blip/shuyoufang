@@ -51,12 +51,20 @@ export function createChapterSummarySource({
       if (
         !material ||
         !material.stored_name ||
-        path.basename(material.stored_name) !== material.stored_name ||
-        path.extname(material.stored_name).toLowerCase() !== '.pdf'
+        path.basename(material.stored_name) !== material.stored_name
       )
         throw Object.assign(new Error('章节关联的原 PDF 不存在，请重新导入或划分章节'), {
           status: 422,
         });
+      if (path.extname(material.stored_name).toLowerCase() !== '.pdf') {
+        const text = String(material.extracted_text || '').trim();
+        if (!text)
+          throw Object.assign(new Error('章节关联的资料没有可用文字，请检查导入结果后重试'), {
+            status: 422,
+          });
+        sections.push({ materialId: id, name: material.original_name, content: text });
+        continue;
+      }
       const content = await readPdfText(path.join(uploadRoot, material.stored_name), {
         signal,
         pageNumbers: [...pages].sort((a, b) => a - b),

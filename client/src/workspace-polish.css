@@ -188,6 +188,199 @@ html[data-user-theme='dark'] :is(.account-backdrop, .admin-modal-backdrop) {
   background: rgba(10, 12, 10, 0.56) !important;
 }
 
+/* 6. 章节来源栏与选择资料/页码弹窗（亮暗双模式适配） */
+.chapter-source-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #e2ddd0);
+  border-radius: 4px;
+  background: rgba(252, 250, 245, 0.72);
+  font-size: 13px;
+  color: var(--ink-soft, #565a50);
+}
+
+.chapter-source-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin: 4px 0 14px;
+  font-size: 13px;
+  color: var(--ink-soft, #565a50);
+}
+
+.chapter-summary-actions,
+.scholar-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.scholar-source-picker-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--line, #dcd6c7);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-soft, #4e534b);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.scholar-source-picker-btn:hover:not(:disabled) {
+  border-color: var(--accent, #536452);
+  color: var(--accent, #536452);
+}
+
+.scholar-error-action {
+  margin-left: 10px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.chapter-source-dialog .chapter-source-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: min(62vh, 520px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.chapter-source-current {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: rgba(83, 100, 82, 0.08);
+  font-size: 13px;
+  color: var(--ink, #232722);
+}
+
+.chapter-source-picker h3,
+.chapter-source-preview h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink, #232722);
+}
+
+.chapter-source-list,
+.chapter-source-preview-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chapter-source-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #e2ddd0);
+  border-radius: 4px;
+  background: rgba(255, 254, 250, 0.72);
+}
+
+.chapter-source-list li.is-selected {
+  border-color: var(--accent, #536452);
+  background: rgba(83, 100, 82, 0.06);
+}
+
+.chapter-source-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.chapter-source-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-soft, #565a50);
+}
+
+.chapter-source-pages label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chapter-source-pages input {
+  width: 64px;
+  padding: 4px 6px;
+  border: 1px solid var(--line, #d5cfc1);
+  border-radius: 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-source-badge {
+  font-size: 12px;
+  color: var(--muted, #767b6f);
+}
+
+.chapter-source-preview-list li {
+  padding: 10px 12px;
+  border: 1px solid var(--line, #e6e1d4);
+  border-radius: 4px;
+  background: rgba(250, 248, 242, 0.85);
+}
+
+.chapter-source-preview-list strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--ink, #232722);
+}
+
+.chapter-source-preview-list p,
+.chapter-source-empty {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-soft, #565a50);
+}
+
+html[data-user-theme='dark'] .chapter-source-bar,
+html[data-user-theme='dark'] .chapter-source-list li,
+html[data-user-theme='dark'] .chapter-source-preview-list li {
+  border-color: rgba(236, 232, 222, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e6e2d8;
+}
+
+html[data-user-theme='dark'] .chapter-source-list li.is-selected,
+html[data-user-theme='dark'] .chapter-source-current {
+  border-color: rgba(154, 181, 152, 0.45);
+  background: rgba(130, 160, 128, 0.14);
+  color: #ece9e0;
+}
+
+html[data-user-theme='dark'] .chapter-source-pages input {
+  border-color: rgba(236, 232, 222, 0.22);
+  background: rgba(24, 26, 23, 0.9);
+  color: #f0ece2;
+}
+
+html[data-user-theme='dark'] .scholar-source-picker-btn {
+  border-color: rgba(236, 232, 222, 0.2);
+  color: #d6d2c7;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :is(.modal-backdrop, .image-editor-backdrop, .admin-modal-backdrop),
   :is(.modal-backdrop, .image-editor-backdrop, .admin-modal-backdrop)

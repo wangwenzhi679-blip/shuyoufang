@@ -28,21 +28,34 @@ export function registerMaterialReadingRoutes(
       const chapterIndex = chapters.findIndex((item) => Number(item.id) === Number(chapterId));
       if (chapterIndex < 0) return res.status(404).json({ message: '章节不存在' });
       const [materials] = await db.execute(
-        'SELECT id,original_name,extracted_text FROM course_materials WHERE course_id=? ORDER BY created_at,id',
+        'SELECT id,original_name,stored_name,extracted_text FROM course_materials WHERE course_id=? ORDER BY created_at,id',
         [course.id],
       );
       const chapter = chapters[chapterIndex];
-      const imageSources =
-        typeof chapter.source_regions_json === 'string'
-          ? JSON.parse(chapter.source_regions_json)
-          : chapter.source_regions_json;
-      if (imageSources?.length) {
-        const sections = imageSources
+      let imageSources = chapter.source_regions_json;
+      if (typeof imageSources === 'string') {
+        try {
+          imageSources = JSON.parse(imageSources);
+        } catch {
+          imageSources = null;
+        }
+      }
+      if (Array.isArray(imageSources) && imageSources.length) {
+        let sections = imageSources
           .map((source) => {
             const material = materials.find(
               (item) => Number(item.id) === Number(source.materialId),
             );
             if (!material) return null;
+            const isPdf = /\.pdf$/i.test(material.stored_name || material.original_name || '');
+            if (!isPdf) {
+              return {
+                materialId: material.id,
+                materialName: material.original_name,
+                content: material.extracted_text || '',
+                displayMode: 'text',
+              };
+            }
             return {
               materialId: material.id,
               materialName: material.original_name,
@@ -56,10 +69,17 @@ export function registerMaterialReadingRoutes(
             };
           })
           .filter(Boolean);
+        if (sections.some((item) => item.displayMode !== 'pdf-images')) {
+          sections = await applyChapterCorrections(db, course.id, chapter.id, sections);
+        }
         return res.json({
           chapter,
           sections,
-          contentType: 'pdf-images',
+          contentType: sections.every((item) => item.displayMode === 'pdf-images')
+            ? 'pdf-images'
+            : 'section',
+          sourceMode: 'manual',
+          sourceRegions: imageSources,
           found: sections.length > 0,
         });
       }
@@ -104,7 +124,14 @@ export function registerMaterialReadingRoutes(
           section.originalPages = [];
         }
       }
-      res.json({ chapter, sections, contentType, found: sections.length > 0 });
+      res.json({
+        chapter,
+        sections,
+        contentType,
+        sourceMode: 'auto',
+        sourceRegions: [],
+        found: sections.length > 0,
+      });
     }),
   );
 
