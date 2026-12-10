@@ -299,8 +299,8 @@ export default function CourseShelf({
     <section className="course-shelf" aria-labelledby="course-shelf-title">
       <header className="shelf-hero">
         <img
-          src="/assets/ink/course-shelf-scholar-v5-720w.webp"
-          srcSet="/assets/ink/course-shelf-scholar-v5-720w.webp 720w, /assets/ink/course-shelf-scholar-v5-1440w.webp 1440w"
+          src="/assets/ink/course-shelf-scholar-v6-720w.webp"
+          srcSet="/assets/ink/course-shelf-scholar-v6-720w.webp 720w, /assets/ink/course-shelf-scholar-v6-1440w.webp 1440w"
           sizes="(max-width: 760px) 75vw, 720px"
           width={720}
           height={240}

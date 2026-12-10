@@ -93,10 +93,10 @@ body:has(.course-shelf) {
   width: min(62%, 860px);
   max-width: none;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: right bottom;
   mix-blend-mode: multiply;
-  opacity: 0.92;
+  opacity: 0.84;
   mask-image:
     linear-gradient(90deg, transparent 0%, #000 20%, #000 96%, transparent 100%),
     linear-gradient(0deg, transparent 0%, #000 10%, #000 95%, transparent 100%);

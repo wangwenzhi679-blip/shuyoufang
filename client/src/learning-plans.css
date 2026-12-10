@@ -127,7 +127,7 @@
   height: 100%;
   pointer-events: none;
   mix-blend-mode: multiply;
-  opacity: 0.92;
+  opacity: 0.84;
   mask-image:
     linear-gradient(90deg, transparent 0%, #000 20%, #000 96%, transparent 100%),
     linear-gradient(180deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
@@ -138,7 +138,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: right bottom;
 }
 
