@@ -28,10 +28,8 @@ export function createAccountService({ secret, db, serviceSettings }) {
 
   async function sendCode(user, purpose) {
     const mailConfig = serviceSettings.snapshot('mail');
-    const mailer = serviceSettings.configured('mail')
-      ? serviceSettings.mailTransport(mailConfig)
-      : null;
-    if (!mailer) throw new PublicServiceError('邮件服务尚未配置，暂时无法发送验证码', 503);
+    if (!serviceSettings.configured('mail'))
+      throw new PublicServiceError('邮件服务尚未配置，暂时无法发送验证码', 503);
     const [recent] = await db.execute(
       'SELECT id FROM email_verification_codes WHERE user_id=? AND purpose=? AND created_at>DATE_SUB(NOW(),INTERVAL 60 SECOND) ORDER BY id DESC LIMIT 1',
       [user.id, purpose],
@@ -51,18 +49,32 @@ export function createAccountService({ secret, db, serviceSettings }) {
       login: '数有方验证码登录',
       reset_password: '重置数有方密码',
     };
+    let mailer;
     try {
-      await mailer.sendMail({
+      mailer = serviceSettings.mailTransport(mailConfig);
+      const delivery = await mailer.sendMail({
         from: mailConfig.from,
         to: user.email,
         subject: subjects[purpose],
         text: `你的验证码是 ${code}，10 分钟内有效。请勿将验证码告诉他人。`,
       });
+      if (!delivery?.accepted?.length || delivery.rejected?.length)
+        throw Object.assign(new Error('MAIL_REJECTED'), { code: 'EENVELOPE' });
     } catch (cause) {
+      // Registration handles delivery failure as 202, so log here, without
+      // the provider response, addresses, credentials or verification code.
+      console.error('smtp_delivery_failed', {
+        purpose,
+        code: /^E[A-Z0-9_]{1,24}$/.test(cause?.code) ? cause.code : 'UNKNOWN',
+        responseCode: Number.isInteger(cause?.responseCode) ? cause.responseCode : null,
+        port: mailConfig.port,
+        secure: mailConfig.secure,
+        source: mailConfig.version ? 'database' : 'environment',
+      });
       await db.execute('DELETE FROM email_verification_codes WHERE id=?', [result.insertId]);
-      throw new PublicServiceError('邮件发送失败，请检查邮箱或稍后重试', 502, { cause });
+      throw new PublicServiceError('邮件发送失败，请检查邮箱或稍后重试', 502);
     } finally {
-      mailer.close();
+      mailer?.close();
     }
   }
 

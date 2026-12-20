@@ -1,7 +1,7 @@
 import { buildReviewDates, addReviewDays } from '../shared/review-rhythm.mjs';
 import { ensureStudyDays, recordStudyDay } from './study-activity.js';
 import { z } from 'zod';
-import { gradeAnswer, parseJson, collectWrong } from './wrong-review.js';
+import { gradeAnswer, parseJson, collectWrong, ownedWrongQuestions } from './wrong-review.js';
 import { today } from './learning-plans.js';
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const date = z
@@ -14,13 +14,17 @@ const scheduleDate = (input) => {
     throw fail('复习日期应在今天至未来一年以内');
   return d.data;
 };
-const ownedQuestion = `SELECT w.*,q.question_type,q.question_text,q.options_json,q.answer_text,q.analysis_text,p.course_id,p.chapter_id,c.title AS course_title,ch.title AS chapter_title FROM wrong_questions w JOIN practice_questions q ON q.id=w.question_id JOIN chapter_practices p ON p.id=q.practice_id JOIN courses c ON c.id=p.course_id JOIN course_chapters ch ON ch.id=p.chapter_id WHERE c.user_id=? AND w.id=?`;
+const ownedQuestion = ownedWrongQuestions + ' AND w.id=?';
+const taskFields = `id,source_id,wrong_question_id,title,course_title,chapter_title,status,version,correct,
+  CAST(answer_json AS CHAR CHARACTER SET utf8mb4) AS answer_json,
+  DATE_FORMAT(review_date,'%Y-%m-%d') AS date,
+  DATE_FORMAT(completed_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS completed_iso`;
 const question = (row) =>
   row
     ? {
         ...row,
         options: parseJson(row.options_json) || [],
-        last_answer: row.last_answer ? parseJson(row.last_answer) : null,
+        last_answer: parseJson(row.last_answer),
         mastered: Boolean(row.mastered),
       }
     : null;
@@ -33,7 +37,7 @@ export async function ensureReviewSchedules(db) {
 export function registerReviewSchedules(app, db, auth, wrap) {
   const task = async (con, id, userId, lock = false) => {
     const [rows] = await con.execute(
-      `SELECT *,DATE_FORMAT(review_date,'%Y-%m-%d') AS date,DATE_FORMAT(completed_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS completed_iso FROM review_schedules WHERE id=? AND user_id=?${lock ? ' FOR UPDATE' : ''}`,
+      `SELECT ${taskFields},question_snapshot FROM review_schedules WHERE id=? AND user_id=?${lock ? ' FOR UPDATE' : ''}`,
       [id, userId],
     );
     if (!rows.length) throw fail('复习安排不存在', 404);
@@ -50,7 +54,7 @@ export function registerReviewSchedules(app, db, auth, wrap) {
     version: row.version,
     available: Boolean(row.wrong_question_id),
     completedAt: row.completed_iso,
-    answer: row.answer_json ? parseJson(row.answer_json) : null,
+    answer: parseJson(row.answer_json),
     correct: row.correct === null ? null : Boolean(row.correct),
   });
   app.get(
@@ -58,7 +62,7 @@ export function registerReviewSchedules(app, db, auth, wrap) {
     auth,
     wrap(async (req, res) => {
       const [rows] = await db.execute(
-        "SELECT *,DATE_FORMAT(review_date,'%Y-%m-%d') AS date,DATE_FORMAT(completed_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS completed_iso FROM review_schedules WHERE user_id=? AND status<>'cancelled' ORDER BY review_date,id",
+        `SELECT ${taskFields} FROM review_schedules WHERE user_id=? AND status<>'cancelled' ORDER BY review_date,id`,
         [req.user.sub],
       );
       res.json({ today: today(), tasks: rows.map(dto) });

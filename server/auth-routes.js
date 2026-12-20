@@ -53,14 +53,14 @@ export function registerAuthRoutes(
         const user = { id: result.insertId, email };
         try {
           await sendCode(user, 'verify_email');
-        } catch (mailError) {
+        } catch {
           return res.status(202).json({
             message: '账号已创建，但验证邮件发送失败，请稍后点击“重发验证码”完成验证',
             account,
             email,
             verificationRequired: true,
             mailDeliveryFailed: true,
-            mailError: mailError?.message || '邮件发送失败',
+            mailError: '邮件发送失败',
           });
         }
         res.status(201).json({

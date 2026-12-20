@@ -3,6 +3,16 @@ import { answerLetters, selectionLetters } from '../shared/question-types.mjs';
 import { ensureWrongQuestionNotes, registerWrongQuestionNotes } from './wrong-question-notes.js';
 export const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
 
+// mysql2 already decodes JSON scalars. Return JSON text explicitly so "" and
+// text answers such as "true" and "001" are decoded exactly once, like arrays.
+export const ownedWrongQuestions = `SELECT w.id,w.question_id,w.wrong_count,w.mastered,w.updated_at,
+    CAST(w.last_answer AS CHAR CHARACTER SET utf8mb4) AS last_answer,
+    q.question_type,q.question_text,q.options_json,q.answer_text,q.analysis_text,
+    p.course_id,p.chapter_id,c.title AS course_title,ch.title AS chapter_title
+    FROM wrong_questions w JOIN practice_questions q ON q.id=w.question_id
+    JOIN chapter_practices p ON p.id=q.practice_id JOIN courses c ON c.id=p.course_id
+    JOIN course_chapters ch ON ch.id=p.chapter_id WHERE c.user_id=?`;
+
 export function gradeAnswer(question, answer) {
   const options = parseJson(question.options_json) || [];
   const answered = Array.isArray(answer)
@@ -44,10 +54,7 @@ export async function collectWrong(db, questionId, answer) {
 
 export function registerWrongReview(app, db, auth, asyncRoute) {
   registerWrongQuestionNotes(app, db, auth, asyncRoute);
-  const ownedQuery = `SELECT w.*,q.question_type,q.question_text,q.options_json,q.answer_text,q.analysis_text,p.course_id,p.chapter_id,c.title AS course_title,ch.title AS chapter_title
-    FROM wrong_questions w JOIN practice_questions q ON q.id=w.question_id
-    JOIN chapter_practices p ON p.id=q.practice_id JOIN courses c ON c.id=p.course_id
-    JOIN course_chapters ch ON ch.id=p.chapter_id WHERE c.user_id=?`;
+  const ownedQuery = ownedWrongQuestions;
   app.get(
     '/api/wrong-questions',
     auth,
