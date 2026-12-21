@@ -12,6 +12,62 @@ export function startChapterIllustration(token, courseId, chapterId, signal) {
   });
 }
 
+const FALLBACK_MOTIFS = [
+  { key: 'mountain', tag: '卷壹' },
+  { key: 'compass', tag: '研习' },
+  { key: 'scroll', tag: '手卷' },
+];
+
+function FallbackMotifSvg({ motif }) {
+  if (motif === 'mountain') {
+    return (
+      <svg viewBox="0 0 48 30" fill="none">
+        <path d="M2 28L15 10L26 22L37 7L46 28Z" fill="currentColor" opacity="0.24" />
+        <path
+          d="M2 28L15 10L26 22L37 7L46 28"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="38" cy="6" r="2.2" fill="currentColor" opacity="0.38" />
+      </svg>
+    );
+  }
+  if (motif === 'compass') {
+    return (
+      <svg viewBox="0 0 48 30" fill="none">
+        <circle cx="24" cy="15" r="10.5" stroke="currentColor" strokeWidth="1.2" opacity="0.85" />
+        <polygon
+          points="24,6 15.5,22 32.5,22"
+          stroke="currentColor"
+          strokeWidth="1.15"
+          fill="currentColor"
+          fillOpacity="0.18"
+        />
+        <circle cx="24" cy="15" r="1.6" fill="currentColor" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 48 30" fill="none">
+      <path
+        d="M24 8C18 4 11 4 6 6.5v18.5c6-2 12-1.5 18 1.5 6-3 12-3.5 18-1.5V6.5C37 4 30 4 24 8Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path
+        d="M24 8v18.5M11 12.5l8 1.4M11 18l8 1.4M29 13.9l8-1.4M29 19.4l8-1.4"
+        stroke="currentColor"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export default function ChapterIllustration({ token, courseId, chapterId }) {
   const [image, setImage] = useState(''),
     [status, setStatus] = useState('loading');
@@ -96,9 +152,14 @@ export default function ChapterIllustration({ token, courseId, chapterId }) {
     };
   }, [token, courseId, chapterId]);
   const pending = ['loading', 'running', 'queued'].includes(status);
+  const toneIndex =
+    Math.abs((Number(courseId) || 0) + (Number(chapterId) || 0)) % FALLBACK_MOTIFS.length;
+  const motif = FALLBACK_MOTIFS[toneIndex];
   return (
     <span
-      className={`reference-thumb chapter-illustration ${image ? 'has-image' : pending ? 'is-pending' : ''}`}
+      className={`reference-thumb chapter-illustration ${
+        image ? 'has-image' : `is-motif is-tone-${toneIndex}${pending ? ' is-pending' : ''}`
+      }`}
       aria-hidden="true"
       title={
         image
@@ -106,8 +167,8 @@ export default function ChapterIllustration({ token, courseId, chapterId }) {
           : pending
             ? '正在生成章节配图'
             : status === 'unconfigured'
-              ? '章节配图服务待配置'
-              : '章节配图暂未生成'
+              ? '章节意境缩略图'
+              : '章节意境缩略图'
       }
     >
       {image ? (
@@ -121,15 +182,8 @@ export default function ChapterIllustration({ token, courseId, chapterId }) {
         />
       ) : (
         <>
-          <svg viewBox="0 0 48 40" fill="none">
-            <path
-              d="M24 9C17 4 9 4 3 7v27c8-3 15-2 21 2 6-4 13-5 21-2V7c-6-3-14-3-21 2Z"
-              stroke="currentColor"
-              strokeWidth="1.4"
-            />
-            <path d="M24 9v27M9 14l9 2M9 21l9 2M30 16l9-2M30 23l9-2" stroke="currentColor" />
-          </svg>
-          {!image && <small>{pending ? '绘制中' : '暂无配图'}</small>}
+          <FallbackMotifSvg motif={motif.key} />
+          <small>{pending ? '绘制中' : motif.tag}</small>
         </>
       )}
     </span>
