@@ -87,6 +87,35 @@ export function registerWrongReview(app, db, auth, asyncRoute) {
       res.json({ success: true });
     }),
   );
+  app.delete(
+    '/api/wrong-questions/:id',
+    auth,
+    asyncRoute(async (req, res) => {
+      const [rows] = await db.execute(ownedQuery + ' AND w.id=?', [req.user.sub, req.params.id]);
+      if (!rows.length) return res.status(404).json({ message: '错题不存在' });
+      const target = rows[0];
+      const connection = await db.getConnection();
+      try {
+        await connection.beginTransaction();
+        await connection.execute(
+          "DELETE FROM review_schedules WHERE user_id=? AND wrong_question_id=? AND status='pending'",
+          [req.user.sub, target.id],
+        );
+        await connection.execute(
+          'UPDATE mobile_learning_answers SET question_id=NULL WHERE user_id=? AND question_id=?',
+          [req.user.sub, target.question_id],
+        );
+        await connection.execute('DELETE FROM wrong_questions WHERE id=?', [target.id]);
+        await connection.commit();
+        res.json({ success: true });
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    }),
+  );
   app.post(
     '/api/wrong-questions/:id/review',
     auth,

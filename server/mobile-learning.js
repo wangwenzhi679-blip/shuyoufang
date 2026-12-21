@@ -31,6 +31,45 @@ const answerSchema = z.object({
   analysis: z.string().trim().min(1).max(4000),
 });
 
+const NO_QUESTION_SIGNALS = [
+  '未提供具体题目',
+  '当前未提供',
+  '没有具体题目',
+  '暂无具体题目',
+  '未提供题目',
+  '请把你想问的题目发给我',
+  '请提供具体题目',
+  '请发送具体题目',
+  '请上传清晰的题目',
+  '无法识别题目',
+  '无法判断',
+];
+const CHITCHAT_SET = new Set([
+  '你好', '您好', '哈喽', '嗨', 'hi', 'hello', 'hey',
+  '在吗', '在不在', '早上好', '中午好', '下午好', '晚上好', '晚安',
+  '谢谢', '感谢', '多谢', '好的', '好', '嗯', '哦', 'ok', 'okay',
+  '哈哈', '哈哈哈', '测试', 'test', '你是谁', '你能做什么', '帮帮我',
+]);
+const normalizeChat = (text) =>
+  String(text || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s!！?？。，,、.~～（）()【】[\]]+/g, '');
+
+export function isValidStudyQuestion(answer) {
+  const q = String(answer?.question_text || '').trim();
+  const reqText = String(answer?.request_text || '').trim();
+  const ans = String(answer?.answer_text || '').trim();
+  const ana = String(answer?.analysis_text || '').trim();
+  if (!q) return false;
+  if (NO_QUESTION_SIGNALS.some((s) => q.includes(s) || ans.includes(s) || ana.includes(s))) {
+    return false;
+  }
+  if (CHITCHAT_SET.has(normalizeChat(q))) return false;
+  if (CHITCHAT_SET.has(normalizeChat(reqText)) && q.length <= 14) return false;
+  return true;
+}
+
 export async function ensureMobileLearning(db) {
   await db.query(`CREATE TABLE IF NOT EXISTS mobile_learning_answers (
     id CHAR(36) PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,
@@ -146,6 +185,12 @@ export function registerMobileLearning(
         if (!answer) {
           await connection.rollback();
           return res.status(404).json({ message: '题目不存在或无权访问' });
+        }
+        if (!answer.question_id && !isValidStudyQuestion(answer)) {
+          await connection.rollback();
+          return res
+            .status(400)
+            .json({ message: '当前回复为普通对话或未包含具体题目，不能收录到错题本' });
         }
         let questionId = answer.question_id;
         if (!questionId) {
