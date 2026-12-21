@@ -332,9 +332,18 @@ export function ReadingArea({
     <div
       ref={viewport}
       className={`reading-tracker ${fullscreen.fullscreen ? 'is-reading-fullscreen' : ''}`}
-      style={zoomable ? { '--book-page-width': `${zoom}%` } : undefined}
+      style={
+        zoomable
+          ? { '--book-page-width': `${zoom}%`, '--book-zoom-factor': String(zoom / 100) }
+          : undefined
+      }
     >
       <div className="reading-tools">
+        {fullscreen.fullscreen && title && (
+          <strong className="reading-fullscreen-title" title={title}>
+            {title}
+          </strong>
+        )}
         <small role="status">{status}</small>
         {!materialId && (
           <span className="chapter-reading-percent">
@@ -554,6 +563,7 @@ function ScopedPagedMaterialReader({
   originalUrl,
 }) {
   const viewport = useRef(null);
+  const pageCache = useRef(new Map());
   const fullscreen = useReadingFullscreen(viewport);
   const [original, setOriginal] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -564,6 +574,17 @@ function ScopedPagedMaterialReader({
     [url, setUrl] = useState(''),
     [error, setError] = useState(''),
     [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const cache = pageCache.current;
+    return () => {
+      for (const cachedUrl of cache.values()) {
+        try {
+          URL.revokeObjectURL(cachedUrl);
+        } catch {}
+      }
+      cache.clear();
+    };
+  }, [token, courseId, material.id]);
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
@@ -585,34 +606,78 @@ function ScopedPagedMaterialReader({
     };
   }, [token, courseId, material.id, loadAttempt]);
   useEffect(() => {
-    let live = true,
-      imageUrl;
+    let live = true;
     const controller = new AbortController();
-    setUrl('');
-    setLoaded(false);
+    const cache = pageCache.current;
+    const storePageUrl = (pageNum, objectUrl) => {
+      if (cache.has(pageNum)) {
+        const old = cache.get(pageNum);
+        cache.delete(pageNum);
+        if (old && old !== objectUrl) {
+          try {
+            URL.revokeObjectURL(old);
+          } catch {}
+        }
+      }
+      cache.set(pageNum, objectUrl);
+      while (cache.size > 12) {
+        const oldest = cache.entries().next().value;
+        if (!oldest || oldest[0] === page) break;
+        cache.delete(oldest[0]);
+        try {
+          URL.revokeObjectURL(oldest[1]);
+        } catch {}
+      }
+    };
     setEntry(String(page));
     setError('');
-    requestBlob(`courses/${courseId}/materials/${material.id}/reading-page/${page}`, {
-      token,
-      signal: controller.signal,
-      errorMessage: '原页图片加载失败，请重新加载',
-    })
-      .then((blob) => {
-        imageUrl = URL.createObjectURL(blob);
-        if (live) {
-          setImagePage(page);
-          setUrl(imageUrl);
-        } else URL.revokeObjectURL(imageUrl);
+    const hit = cache.get(page);
+    if (hit && loadAttempt === 0) {
+      setImagePage(page);
+      setUrl(hit);
+      setLoaded(true);
+    } else {
+      setUrl('');
+      setLoaded(false);
+      requestBlob(`courses/${courseId}/materials/${material.id}/reading-page/${page}`, {
+        token,
+        signal: controller.signal,
+        errorMessage: '原页图片加载失败，请重新加载',
       })
-      .catch((e) => {
-        if (live) setError(e.message);
-      });
+        .then((blob) => {
+          const objectUrl = URL.createObjectURL(blob);
+          if (live) {
+            storePageUrl(page, objectUrl);
+            setImagePage(page);
+            setUrl(objectUrl);
+          } else URL.revokeObjectURL(objectUrl);
+        })
+        .catch((e) => {
+          if (live) setError(e.message);
+        });
+    }
+    // 后台静默预加载相邻页，翻页几乎零等待。
+    const maxPage = count ? Math.min(count, 2000) : 0;
+    const neighbors = [page + 1, page - 1].filter(
+      (n) => maxPage > 0 && n >= 1 && n <= maxPage && !cache.has(n),
+    );
+    for (const neighbor of neighbors) {
+      requestBlob(`courses/${courseId}/materials/${material.id}/reading-page/${neighbor}`, {
+        token,
+        signal: controller.signal,
+      })
+        .then((blob) => {
+          const objectUrl = URL.createObjectURL(blob);
+          if (live && !cache.has(neighbor)) storePageUrl(neighbor, objectUrl);
+          else URL.revokeObjectURL(objectUrl);
+        })
+        .catch(() => {});
+    }
     return () => {
       live = false;
       controller.abort();
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
     };
-  }, [token, courseId, material.id, page, loadAttempt]);
+  }, [token, courseId, material.id, page, count, loadAttempt]);
   useEffect(() => {
     if (original || !count) return undefined;
     const maxPage = Math.min(count, 2000);
@@ -668,6 +733,11 @@ function ScopedPagedMaterialReader({
       className={`paged-material-reader ${fullscreen.fullscreen ? 'is-reading-fullscreen' : ''}`}
     >
       <div className="pdf-page-controls">
+        {fullscreen.fullscreen && title && (
+          <strong className="reading-fullscreen-title" title={title}>
+            {title}
+          </strong>
+        )}
         <ReadingFullscreenButton {...fullscreen} />
         {originalUrl && <button onClick={() => setOriginal(true)}>原文件预览</button>}
         <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
@@ -701,6 +771,9 @@ function ScopedPagedMaterialReader({
         >
           下一页
         </button>
+        {fullscreen.fullscreen && (
+          <small className="reading-shortcut-hint">← / → 翻页 · Esc 退出</small>
+        )}
       </div>
       {error && (
         <p className="form-error" role="alert">
@@ -710,26 +783,50 @@ function ScopedPagedMaterialReader({
           </button>
         </p>
       )}
-      {chapterId ? (
-        <ReadingArea
-          key={material.id}
-          token={token}
-          courseId={courseId}
-          chapterId={chapterId}
-          materialId={material.id}
-          title={title}
-          page={page}
-          onPage={setPage}
-          pageReady={loaded && imagePage === page}
-          fullscreenEnabled={false}
-          bookmarkPosition={bookmarkPosition}
-          zoomable
+      <div className="paged-reader-stage">
+        <button
+          type="button"
+          className="reader-side-flip is-prev"
+          aria-label="上一页"
+          title="上一页（←）"
+          disabled={page <= 1}
+          onClick={() => setPage((current) => Math.max(1, current - 1))}
         >
-          {pageImage}
-        </ReadingArea>
-      ) : (
-        <UnassignedMaterialPage page={page}>{pageImage}</UnassignedMaterialPage>
-      )}
+          ‹
+        </button>
+        {chapterId ? (
+          <ReadingArea
+            key={material.id}
+            token={token}
+            courseId={courseId}
+            chapterId={chapterId}
+            materialId={material.id}
+            title={title}
+            page={page}
+            onPage={setPage}
+            pageReady={loaded && imagePage === page}
+            fullscreenEnabled={false}
+            bookmarkPosition={bookmarkPosition}
+            zoomable
+          >
+            {pageImage}
+          </ReadingArea>
+        ) : (
+          <UnassignedMaterialPage page={page}>{pageImage}</UnassignedMaterialPage>
+        )}
+        <button
+          type="button"
+          className="reader-side-flip is-next"
+          aria-label="下一页"
+          title="下一页（→）"
+          disabled={!count || page >= Math.min(count, 2000)}
+          onClick={() =>
+            setPage((current) => Math.min(count ? Math.min(count, 2000) : current + 1, current + 1))
+          }
+        >
+          ›
+        </button>
+      </div>
     </div>
   );
 }

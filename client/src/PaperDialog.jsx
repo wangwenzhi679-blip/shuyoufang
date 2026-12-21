@@ -1,4 +1,12 @@
-import React, { Children, cloneElement, isValidElement, useEffect, useId, useRef } from 'react';
+import React, {
+  Children,
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 let openDialogs = 0;
 let previousOverflow = '';
@@ -47,9 +55,48 @@ export default function PaperDialog({
 }) {
   const root = useRef(null),
     latest = useRef({ onDismiss, busy });
+  const [customSize, setCustomSize] = useState(null);
   const opener = useRef(typeof document === 'undefined' ? null : document.activeElement);
   const titleId = useId();
   latest.current = { onDismiss, busy };
+
+  const startResize = (direction) => (event) => {
+    if (event.button !== 0 || !root.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = root.current.getBoundingClientRect();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startW = rect.width;
+    const startH = rect.height;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.userSelect = 'none';
+    const onMove = (moveEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      const maxW = Math.max(320, window.innerWidth - 32);
+      const maxH = Math.max(220, window.innerHeight - 32);
+      // 弹窗在遮罩中居中，位移乘 2 可让被拖动的边缘 1:1 紧跟鼠标。
+      const nextW =
+        direction === 'e' || direction === 'se'
+          ? Math.round(Math.min(maxW, Math.max(320, startW + dx * 2)))
+          : Math.round(startW);
+      const nextH =
+        direction === 's' || direction === 'se'
+          ? Math.round(Math.min(maxH, Math.max(220, startH + dy * 2)))
+          : Math.round(startH);
+      setCustomSize({ width: nextW, height: nextH });
+    };
+    const onUp = () => {
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
   const items = flatten(children);
   const headerIndex = items.findIndex(isHeader);
   const footerIndex = items.findLastIndex(isFooter);
@@ -119,7 +166,16 @@ export default function PaperDialog({
       aria-modal="true"
       aria-busy={busy}
       aria-labelledby={props['aria-label'] ? undefined : label}
-      className={`student-paper-dialog ${className}`}
+      className={`student-paper-dialog ${customSize ? 'is-resized' : ''} ${className}`}
+      style={{
+        ...props.style,
+        ...(customSize
+          ? {
+              '--dialog-custom-width': `${customSize.width}px`,
+              '--dialog-custom-height': `${customSize.height}px`,
+            }
+          : null),
+      }}
     >
       {heading &&
         (header ? (
@@ -144,6 +200,15 @@ export default function PaperDialog({
         ))}
       {body.length > 0 && <div className="student-dialog-body">{body}</div>}
       {footer && cloneElement(footer, { className: `${classOf(footer)} student-dialog-actions` })}
+      <span className="paper-dialog-resize-e" aria-hidden="true" onPointerDown={startResize('e')} />
+      <span className="paper-dialog-resize-s" aria-hidden="true" onPointerDown={startResize('s')} />
+      <span
+        className="paper-dialog-resize-se"
+        aria-hidden="true"
+        title="拖动调整窗口大小，双击还原默认尺寸"
+        onPointerDown={startResize('se')}
+        onDoubleClick={() => setCustomSize(null)}
+      />
     </Tag>
   );
 }

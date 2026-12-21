@@ -621,6 +621,227 @@ html[data-user-theme='dark'] :is(.learning-layout, .admin-app) ::-webkit-scrollb
   background: rgba(143, 176, 147, 0.45);
 }
 
+/* 8. 教材阅读书案居中、全屏沉浸优化、侧边快捷翻页与全站弹窗鼠标拖拽缩放 */
+.reading-tracker .tracked-reading-scroll {
+  background: #ece6d8;
+  padding: 18px 22px 28px;
+  overscroll-behavior: contain;
+}
+
+html[data-user-theme='dark'] .reading-tracker .tracked-reading-scroll {
+  background: #181814;
+}
+
+.reading-tracker .chapter-sections {
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.reading-tracker .reading-tools,
+.paged-material-reader .pdf-page-controls {
+  gap: 8px 10px;
+  padding: 7px 14px;
+}
+
+.reading-fullscreen-title {
+  margin-right: auto;
+  font-family: var(--atelier-serif, 'Noto Serif SC', serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink, #1d1b18);
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reading-shortcut-hint {
+  margin-left: auto;
+  color: var(--muted, #797368);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+html[data-user-theme='dark'] .is-reading-fullscreen > .reading-tools,
+html[data-user-theme='dark'] .is-reading-fullscreen > .pdf-page-controls {
+  background: rgba(34, 33, 28, 0.92);
+  border-bottom-color: rgba(81, 74, 59, 0.72);
+}
+
+.material-reader-page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.material-reader-page > header {
+  flex-shrink: 0;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+
+.material-reader-page > main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.material-reader-page .paged-material-reader {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.material-reader-page .tracked-reading-scroll {
+  flex: 1;
+  height: auto !important;
+  min-height: 0;
+}
+
+.reader-side-flip {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 64px;
+  border: 1px solid rgba(180, 172, 154, 0.65);
+  border-radius: 999px;
+  background: rgba(252, 250, 243, 0.86);
+  backdrop-filter: blur(8px);
+  color: var(--ink, #232722);
+  font-size: 26px;
+  line-height: 1;
+  box-shadow: 0 6px 18px rgba(38, 33, 24, 0.12);
+  opacity: 0.78;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    border-color 160ms ease;
+}
+
+.reader-side-flip.is-prev {
+  left: 14px;
+}
+
+.reader-side-flip.is-next {
+  right: 14px;
+}
+
+.reader-side-flip:hover:not(:disabled) {
+  opacity: 1;
+  border-color: var(--accent, #536452);
+  transform: translateY(-50%) scale(1.04);
+}
+
+.reader-side-flip:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+
+html[data-user-theme='dark'] .reader-side-flip {
+  border-color: rgba(236, 232, 222, 0.2);
+  background: rgba(38, 37, 32, 0.86);
+  color: #ede7d8;
+}
+
+@media (max-width: 760px) {
+  .reader-side-flip,
+  .reading-shortcut-hint {
+    display: none;
+  }
+}
+
+/* 全站弹窗支持鼠标拖动调整大小 */
+body .modal-backdrop .student-paper-dialog.is-resized {
+  width: var(--dialog-custom-width) !important;
+  height: var(--dialog-custom-height) !important;
+  max-width: calc(100vw - 32px) !important;
+  max-height: calc(100dvh - 32px) !important;
+}
+
+body .modal-backdrop .student-paper-dialog .student-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.paper-dialog-resize-e {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  bottom: 18px;
+  width: 6px;
+  cursor: ew-resize;
+  z-index: 8;
+}
+
+.paper-dialog-resize-s {
+  position: absolute;
+  left: 12px;
+  right: 18px;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+  z-index: 8;
+}
+
+.paper-dialog-resize-se {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  z-index: 9;
+}
+
+.paper-dialog-resize-se::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid rgba(118, 112, 98, 0.45);
+  border-bottom: 2px solid rgba(118, 112, 98, 0.45);
+  border-radius: 0 0 2px 0;
+  transition: border-color 150ms ease;
+}
+
+.paper-dialog-resize-se:hover::after {
+  border-color: var(--accent, #536452);
+}
+
+html[data-user-theme='dark'] .paper-dialog-resize-se::after {
+  border-color: rgba(206, 198, 180, 0.42);
+}
+
+@media (max-width: 640px) {
+  .paper-dialog-resize-e,
+  .paper-dialog-resize-s,
+  .paper-dialog-resize-se {
+    display: none;
+  }
+}
+
+:is(.modal-backdrop, .admin-modal-backdrop)
+  > :is(.account-panel, .course-create-dialog, .admin-dialog) {
+  resize: both;
+  overflow: auto;
+  min-width: 320px;
+  min-height: 220px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .workspace
     > :is(
