@@ -44,6 +44,7 @@ export function ReadingArea({
   const viewport = useRef(null);
   const fullscreen = useReadingFullscreen(viewport);
   const [zoom, setZoom] = useState(initialZoom);
+  const [fitPage, setFitPage] = useState(false);
   const box = useRef(null),
     state = useRef({
       ready: false,
@@ -331,7 +332,7 @@ export function ReadingArea({
   return (
     <div
       ref={viewport}
-      className={`reading-tracker ${fullscreen.fullscreen ? 'is-reading-fullscreen' : ''}`}
+      className={`reading-tracker ${fullscreen.fullscreen ? 'is-reading-fullscreen' : ''} ${fitPage ? 'is-fit-page' : ''}`}
       style={
         zoomable
           ? { '--book-page-width': `${zoom}%`, '--book-zoom-factor': String(zoom / 100) }
@@ -362,7 +363,17 @@ export function ReadingArea({
           添加书签
         </button>
         <button onClick={() => setModal({ type: 'list' })}>书签（{marks.length}）</button>
-        {zoomable && <DocumentZoom value={zoom} onChange={changeZoom} />}
+        {zoomable && (
+          <DocumentZoom
+            value={zoom}
+            fitPage={fitPage}
+            onToggleFitPage={() => setFitPage((current) => !current)}
+            onChange={(next) => {
+              setFitPage(false);
+              changeZoom(next);
+            }}
+          />
+        )}
         {fullscreenEnabled && <ReadingFullscreenButton {...fullscreen} />}
       </div>
       {error && (
@@ -523,11 +534,23 @@ export function ReadingArea({
 // 课程尚未分章时仍可读原页，不向需要章节归属的定位和书签接口发送请求。
 function UnassignedMaterialPage({ children, page }) {
   const [zoom, setZoom] = useState(100);
+  const [fitPage, setFitPage] = useState(false);
   return (
-    <div className="reading-tracker" style={{ '--book-page-width': `${zoom}%` }}>
+    <div
+      className={`reading-tracker ${fitPage ? 'is-fit-page' : ''}`}
+      style={{ '--book-page-width': `${zoom}%`, '--book-zoom-factor': String(zoom / 100) }}
+    >
       <div className="reading-tools">
         <small>分章后可保存阅读位置和书签</small>
-        <DocumentZoom value={zoom} onChange={setZoom} />
+        <DocumentZoom
+          value={zoom}
+          fitPage={fitPage}
+          onToggleFitPage={() => setFitPage((current) => !current)}
+          onChange={(next) => {
+            setFitPage(false);
+            setZoom(next);
+          }}
+        />
       </div>
       <div
         key={page}

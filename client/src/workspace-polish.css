@@ -623,17 +623,17 @@ html[data-user-theme='dark'] :is(.learning-layout, .admin-app) ::-webkit-scrollb
 
 /* 8. 教材阅读书案居中、全屏沉浸优化、侧边快捷翻页与全站弹窗鼠标拖拽缩放 */
 .reading-tracker .tracked-reading-scroll {
-  background: #ece6d8;
-  padding: 18px 22px 28px;
+  background: #f1ece0;
+  padding: 14px 16px 24px;
   overscroll-behavior: contain;
 }
 
 html[data-user-theme='dark'] .reading-tracker .tracked-reading-scroll {
-  background: #181814;
+  background: #1b1b17;
 }
 
 .reading-tracker .chapter-sections {
-  max-width: 860px;
+  max-width: min(96%, 1160px);
   margin-left: auto;
   margin-right: auto;
 }

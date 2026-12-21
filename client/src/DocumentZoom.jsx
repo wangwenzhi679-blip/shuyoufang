@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import './document-zoom.css';
 
-export default function DocumentZoom({ value, onChange }) {
+export default function DocumentZoom({ value, onChange, fitPage = false, onToggleFitPage }) {
   const [entry, setEntry] = useState(String(value));
   const [error, setError] = useState('');
   useEffect(() => {
@@ -72,6 +72,17 @@ export default function DocumentZoom({ value, onChange }) {
       >
         重置
       </button>
+      {onToggleFitPage && (
+        <button
+          type="button"
+          className={`document-zoom-fit ${fitPage ? 'is-active' : ''}`}
+          aria-pressed={fitPage}
+          title={fitPage ? '切换为铺满阅读宽度' : '将整页缩放至一屏完整可见'}
+          onClick={onToggleFitPage}
+        >
+          {fitPage ? '铺满宽度' : '适合整页'}
+        </button>
+      )}
       {error && (
         <span className="document-zoom-error" role="alert">
           {error}

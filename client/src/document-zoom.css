@@ -51,10 +51,23 @@
 }
 .reading-tracker .original-pdf-page,
 .reading-tracker .tracked-reading-scroll > .document-scaled-page {
-  width: calc(min(100%, 820px) * var(--book-zoom-factor, 1));
+  width: calc(min(96%, 1240px) * var(--book-zoom-factor, 1));
   max-width: none;
   margin-left: auto;
   margin-right: auto;
+}
+.reading-tracker.is-fit-page .original-pdf-page,
+.reading-tracker.is-fit-page .tracked-reading-scroll > .document-scaled-page {
+  width: auto;
+  max-width: 96%;
+  max-height: calc(100% - 12px);
+  height: auto;
+  object-fit: contain;
+}
+.reading-tracker .document-zoom-fit.is-active {
+  border-color: var(--accent, #536452);
+  color: var(--accent, #536452);
+  font-weight: 600;
 }
 .reading-tracker .tracked-reading-scroll > .document-scaled-page {
   display: block;
