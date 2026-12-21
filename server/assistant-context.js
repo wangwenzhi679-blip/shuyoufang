@@ -172,13 +172,7 @@ export function createAssistantContext({
               .join('\n')
           : ''),
       parts: pageImages?.parts,
-      preference:
-        '回答长度偏好：' +
-        ({
-          concise: '简洁，直接给出结论。',
-          moderate: '适中，给出必要解释。',
-          detailed: '详细，分步骤解释。',
-        }[preferences.answerStyle] || '适中。'),
+      preference: answerPreference(preferences),
       sources: [
         ...passages.map((s) => ({
           materialId: s.materialId,
@@ -198,4 +192,15 @@ export function createAssistantContext({
       ],
     };
   };
+}
+
+export function answerPreference(preferences) {
+  return (
+    '回答长度偏好：' +
+    ({
+      concise: '简洁，直接给出结论。',
+      moderate: '适中，给出必要解释。',
+      detailed: '详细，分步骤解释。',
+    }[preferences.answerStyle] || '适中。')
+  );
 }

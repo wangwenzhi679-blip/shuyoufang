@@ -166,6 +166,55 @@ try {
   await sessions.init({ recover: false });
   const created = await sessions.create(uid, { id: randomUUID(), courseId, chapterId });
   const threadId = created.thread.id;
+  assert.equal((await sessions.list(uid, { courseId })).items[0].id, threadId);
+  await assert.rejects(sessions.list(uid + 99999, { courseId }), { status: 404 });
+  const general = { id: randomUUID(), mode: 'general', courseId: null, chapterId: null };
+  const first = await sessions.create(uid, general);
+  assert.equal(first.thread.scope_available, true);
+  assert.equal(first.thread.chapter_title, '');
+  assert.equal((await sessions.create(uid, general)).thread.id, general.id);
+  await assert.rejects(sessions.create(uid, { ...general, id: threadId }), { status: 409 });
+  await assert.rejects(sessions.create(uid, { id: general.id, courseId }), { status: 409 });
+  await assert.rejects(sessions.detail(uid + 99999, general.id), { status: 404 });
+  const page = await sessions.list(uid, { mode: 'general', page: '1' });
+  assert.deepEqual(
+    page.items.map((t) => [t.id, t.course_id, t.chapter_id, t.scope_available]),
+    [[general.id, null, null, true]],
+  );
+  assert.equal(page.hasMore, false);
+  assert.deepEqual(
+    (await sessions.list(uid, { courseId })).items.map((t) => t.id),
+    [threadId],
+  );
+  await db.execute('INSERT INTO user_preferences(user_id,settings_json) VALUES(?,?)', [
+    uid,
+    JSON.stringify({ answerStyle: 'detailed' }),
+  ]);
+  let prompt;
+  const tutor = new AssistantSessions(db, {
+    runtime: { assert: (key) => assert.equal(key, 'chat') },
+    assertModel: () => {},
+    stream: async (messages, model, signal, chunk) => {
+      prompt = messages;
+      await chunk('光的散射。\n<followups>["为什么？","举例"]</followups>');
+    },
+  });
+  const reply = await tutor.send(uid, null, general.id, {
+    requestId: randomUUID(),
+    question: '天空为什么蓝？',
+  });
+  await Promise.all([...tutor.tasks]);
+  const result = await tutor.detail(uid, general.id);
+  assert.equal(result.messages[1].status, 'completed');
+  assert.equal(prompt.length, 2);
+  assert.match(prompt[0].content, /通用研习.*详细，分步骤解释/);
+  assert.deepEqual(result.messages[1].sources, []);
+  assert.deepEqual(result.messages[1].followups, ['为什么？', '举例']);
+  await assert.rejects(tutor.generatePractice(uid, null, general.id, reply.id, {}), {
+    status: 400,
+    message: '通用研习模式暂不支持生成章节练习，请切换到课程资料模式',
+  });
+  await tutor.remove(uid, general.id);
   await assert.rejects(
     () => sessions.detail(uid + 99999, threadId),
     (e) => e.status === 404,
