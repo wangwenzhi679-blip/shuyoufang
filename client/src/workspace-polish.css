@@ -898,10 +898,10 @@ html[data-user-theme='dark'] .paper-dialog-resize-se::after {
 }
 
 .learning-layout.student-top-layout .workspace > .platform-announcements article {
-  background: #fdfbf6 !important;
-  border: 1px solid #ebe4d6 !important;
+  background: #fcf7e8 !important;
+  border: 1px solid #e8dec5 !important;
   border-left: 3px solid rgba(168, 61, 48, 0.72) !important;
-  box-shadow: 0 2px 10px -4px rgba(42, 46, 35, 0.05) !important;
+  box-shadow: 0 2px 10px -4px rgba(58, 50, 32, 0.06) !important;
 }
 
 html[data-user-theme='dark']
@@ -914,35 +914,146 @@ html[data-user-theme='dark']
   border-left-color: rgba(214, 126, 112, 0.78) !important;
 }
 
-/* 9.3 首页宣纸底色与卡片柔和明度差（不叠杂乱背景图） */
-.learning-layout.student-top-layout .workspace:has(.home-reference) {
-  background-color: #f5f2ea !important;
+/* 9.3 全站学生端宣纸底色与淡淡暖宣纸黄板块（首页、课程、AI助手、错题复习、学习计划、搜索与弹窗统一） */
+.learning-layout.student-top-layout .workspace {
+  background-color: #f2eee3 !important;
 }
 
-html[data-user-theme='dark'] .learning-layout.student-top-layout .workspace:has(.home-reference) {
+html[data-user-theme='dark'] .learning-layout.student-top-layout .workspace {
   background-color: #1c1d19 !important;
 }
 
 .student-top-layout
   .home-reference
-  :is(.overview-card, .reference-today, .reference-more, .reference-history) {
-  background: #fffefb !important;
-  border: 1px solid #e7e2d5 !important;
+  :is(.overview-card, .reference-today, .reference-more, .reference-history),
+.learning-layout.student-top-layout
+  .workspace
+  :is(
+    .course-shelf .shelf-course,
+    .course-shelf .shelf-import,
+    .course-shelf .shelf-guide,
+    .course-shelf .shelf-side-card,
+    .course-shelf .shelf-empty,
+    .scholar-assistant .scholar-context,
+    .scholar-assistant .scholar-chat-panel,
+    .wrong-review .wr-list > article,
+    .wrong-review .review-schedule-panel,
+    .wrong-review .wr-summary,
+    .wrong-review .wr-filters,
+    .wrong-review .wr-empty,
+    .wrong-review .rhy-banner,
+    .wrong-review .rhy-card,
+    .learning-plans .plan-card,
+    .learning-plans .plan-today,
+    .learning-plans .plan-calendar,
+    .learning-plans .plan-week-panel,
+    .learning-plans .plan-section,
+    .learning-plans .plan-side-card,
+    .learning-plans .plan-empty,
+    .global-search .search-form,
+    .global-search .search-result,
+    .global-search .search-empty,
+    .course-detail .chapter-sections,
+    .course-detail .reading-state,
+    .course-detail .chapter-summary-panel,
+    .course-detail .chapter-summary-empty,
+    .course-detail .practice-panel,
+    .course-detail .reading-side-notes,
+    .course-detail .learning-notes
+  ),
+.modal-backdrop
+  > :is(
+    .student-paper-dialog,
+    .account-panel,
+    .course-create-dialog,
+    .record-modal,
+    .paper-dialog
+  ) {
+  background: linear-gradient(180deg, #fdf9ee 0%, #faf5e7 100%) !important;
+  border-color: #e5decb !important;
   box-shadow:
-    0 6px 22px -12px rgba(42, 46, 35, 0.08),
-    0 1px 3px rgba(42, 46, 35, 0.03) !important;
+    0 6px 22px -12px rgba(58, 50, 32, 0.09),
+    0 1px 3px rgba(58, 50, 32, 0.03) !important;
+}
+
+.learning-layout.student-top-layout
+  .workspace
+  :is(
+    .wrong-review .schedule-rows article,
+    .learning-plans .plan-task,
+    .scholar-assistant .scholar-composer
+  ) {
+  background: rgba(255, 253, 246, 0.72) !important;
+  border-color: #e7dfcb !important;
 }
 
 html[data-user-theme='dark']
   .student-top-layout
   .home-reference
-  :is(.overview-card, .reference-today, .reference-more, .reference-history) {
-  background: #252621 !important;
-  border-color: #383830 !important;
+  :is(.overview-card, .reference-today, .reference-more, .reference-history),
+html[data-user-theme='dark']
+  .learning-layout.student-top-layout
+  .workspace
+  :is(
+    .course-shelf .shelf-course,
+    .course-shelf .shelf-import,
+    .course-shelf .shelf-guide,
+    .course-shelf .shelf-side-card,
+    .course-shelf .shelf-empty,
+    .scholar-assistant .scholar-context,
+    .scholar-assistant .scholar-chat-panel,
+    .wrong-review .wr-list > article,
+    .wrong-review .review-schedule-panel,
+    .wrong-review .wr-summary,
+    .wrong-review .wr-filters,
+    .wrong-review .wr-empty,
+    .wrong-review .rhy-banner,
+    .wrong-review .rhy-card,
+    .learning-plans .plan-card,
+    .learning-plans .plan-today,
+    .learning-plans .plan-calendar,
+    .learning-plans .plan-week-panel,
+    .learning-plans .plan-section,
+    .learning-plans .plan-side-card,
+    .learning-plans .plan-empty,
+    .global-search .search-form,
+    .global-search .search-result,
+    .global-search .search-empty,
+    .course-detail .chapter-sections,
+    .course-detail .reading-state,
+    .course-detail .chapter-summary-panel,
+    .course-detail .chapter-summary-empty,
+    .course-detail .practice-panel,
+    .course-detail .reading-side-notes,
+    .course-detail .learning-notes
+  ),
+html[data-user-theme='dark']
+  .modal-backdrop
+  > :is(
+    .student-paper-dialog,
+    .account-panel,
+    .course-create-dialog,
+    .record-modal,
+    .paper-dialog
+  ) {
+  background: linear-gradient(180deg, #282821 0%, #24241e 100%) !important;
+  border-color: #3a3930 !important;
   box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.4) !important;
 }
 
-/* 9.4 继续学习三项指标：3%~5% 极浅宣纸薄染，白里微透气色 */
+html[data-user-theme='dark']
+  .learning-layout.student-top-layout
+  .workspace
+  :is(
+    .wrong-review .schedule-rows article,
+    .learning-plans .plan-task,
+    .scholar-assistant .scholar-composer
+  ) {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-color: rgba(236, 232, 222, 0.1) !important;
+}
+
+/* 9.4 继续学习三项指标：3%~6% 极浅宣纸薄染，在淡黄板块里柔和区分 */
 .student-top-layout .home-reference .reference-course .reference-metrics {
   gap: 10px !important;
   border-top: 0 !important;
@@ -959,22 +1070,22 @@ html[data-user-theme='dark']
 }
 
 .student-top-layout .home-reference .reference-course .reference-metrics > button:nth-child(1) {
-  background: #f4f7f4 !important;
-  border-color: #e4ece4 !important;
+  background: #eff4ee !important;
+  border-color: #dce7db !important;
 }
 
 .student-top-layout .home-reference .reference-course .reference-metrics > button:nth-child(2) {
-  background: #f4f7f9 !important;
-  border-color: #e3ebf0 !important;
+  background: #eff4f7 !important;
+  border-color: #dce6ec !important;
 }
 
 .student-top-layout .home-reference .reference-course .reference-metrics > button:nth-child(3) {
-  background: #faf7f0 !important;
-  border-color: #efe7d7 !important;
+  background: #f6efde !important;
+  border-color: #e8dcc0 !important;
 }
 
 .student-top-layout .home-reference .reference-course .reference-metrics > button:hover {
-  border-color: #cfd9cf !important;
+  border-color: #c9d4c7 !important;
 }
 
 html[data-user-theme='dark']
@@ -1007,10 +1118,10 @@ html[data-user-theme='dark']
   border-color: rgba(218, 176, 119, 0.16) !important;
 }
 
-/* 9.5 今日学习任务条：极淡底色与纤细左竖线，保持原有复选框对齐 */
+/* 9.5 今日学习任务条：温润微亮宣纸内层与纤细左竖线 */
 .student-top-layout .home-reference .reference-today .plan-task {
-  background: rgba(246, 243, 235, 0.52) !important;
-  border: 1px solid #ece7da !important;
+  background: rgba(255, 253, 246, 0.72) !important;
+  border: 1px solid #e7dfcb !important;
   border-left: 2px solid rgba(74, 99, 80, 0.45) !important;
   border-radius: 6px !important;
   margin-bottom: 8px;
@@ -1020,8 +1131,8 @@ html[data-user-theme='dark']
 }
 
 .student-top-layout .home-reference .reference-today .plan-task:hover {
-  background: rgba(243, 239, 229, 0.78) !important;
-  border-color: #dfd8c7 !important;
+  background: rgba(255, 253, 247, 0.94) !important;
+  border-color: #dbd1b8 !important;
 }
 
 html[data-user-theme='dark'] .student-top-layout .home-reference .reference-today .plan-task {
@@ -1030,10 +1141,10 @@ html[data-user-theme='dark'] .student-top-layout .home-reference .reference-toda
   border-left-color: rgba(138, 176, 144, 0.48) !important;
 }
 
-/* 9.6 更多学习记录空态：极轻淡墨「书卷抽芽」水印（无厚重虚线框） */
+/* 9.6 更多学习记录空态：温润浅米黄宣纸内框 + 淡墨「书卷抽芽」水印 */
 .student-top-layout .home-reference .reference-review-schedule .schedule-empty {
-  background: rgba(247, 244, 236, 0.55) !important;
-  border: 1px solid #eee9dc !important;
+  background: rgba(255, 252, 243, 0.68) !important;
+  border: 1px solid #eae2ce !important;
   border-radius: 8px !important;
   padding: 18px 16px !important;
   margin: 6px 0 12px !important;
