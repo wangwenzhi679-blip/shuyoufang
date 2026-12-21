@@ -1,6 +1,12 @@
 import PaperDialog from './PaperDialog.jsx';
 import ChapterSourceModal from './ChapterSourceModal.jsx';
 import { formatChapterSourceSummary } from './chapter-source.mjs';
+import {
+  GENERAL_SCOPE_KEY,
+  buildCreateThreadBody,
+  buildThreadsQuery,
+  resolveInitialAssistantMode,
+} from './assistant-mode.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import AssistantWorkspace from './AssistantWorkspace.jsx';
 import { activePreferences, listenPreferences, registerAccountGuard } from './account-state.js';
@@ -23,6 +29,18 @@ export default function AssistantDesk({
     return saved && (!courses.length || courses.some((c) => String(c.id) === saved))
       ? saved
       : String(courses[0]?.id || '');
+  });
+  const [mode, setMode] = useState(() => {
+    const savedCourse = sessionStorage.getItem(key + ':course') || String(courses[0]?.id || '');
+    const hasTargetChapter = savedCourse
+      ? sessionStorage.getItem(key + ':target-chapter:' + savedCourse) !== null
+      : false;
+    return resolveInitialAssistantMode({
+      courses,
+      savedMode: sessionStorage.getItem(key + ':mode'),
+      savedCourseId: savedCourse,
+      hasTargetChapter,
+    });
   });
   const [chapters, setChapters] = useState([]),
     [materials, setMaterials] = useState([]),
@@ -48,13 +66,20 @@ export default function AssistantDesk({
     drafts = useRef(new Map()),
     dialogRef = useRef(null);
   const courseRef = useRef(courseId),
+    modeRef = useRef(mode),
     questionRef = useRef(question),
     pending = useRef(null),
     api = (path, options = {}) => request('assistant/' + path, { token, ...options });
+  const scopeStorageKey = (targetMode = modeRef.current, targetCourse = courseRef.current) =>
+    targetMode === 'general' ? GENERAL_SCOPE_KEY : targetCourse;
   const draftKey = (id) => key + ':draft:' + id;
-  const list = async (course = courseRef.current, number = 1) => {
-    const data = await api('threads?courseId=' + course + '&page=' + number);
-    if (alive.current && course === courseRef.current) {
+  const list = async (targetMode = modeRef.current, course = courseRef.current, number = 1) => {
+    const data = await api(buildThreadsQuery({ mode: targetMode, courseId: course, page: number }));
+    if (
+      alive.current &&
+      targetMode === modeRef.current &&
+      (targetMode === 'general' || course === courseRef.current)
+    ) {
       setThreads((items) =>
         number === 1
           ? data.items
@@ -128,7 +153,7 @@ export default function AssistantDesk({
     questionRef.current = value;
     const id = selected.current;
     if (!id) {
-      sessionStorage.setItem(key + ':new-draft:' + courseRef.current, value);
+      sessionStorage.setItem(key + ':new-draft:' + scopeStorageKey(), value);
       return;
     }
     const record = drafts.current.get(id);
@@ -150,7 +175,7 @@ export default function AssistantDesk({
     setDetail(null);
     setError('');
     setLoading(true);
-    sessionStorage.setItem(key + ':selected:' + courseRef.current, id);
+    sessionStorage.setItem(key + ':selected:' + scopeStorageKey(), id);
     const data = await api('threads/' + id);
     apply(data);
     if (selected.current === id) setLoading(false);
@@ -172,9 +197,34 @@ export default function AssistantDesk({
       }
     }
   };
+  const changeMode = (nextMode) => {
+    if (nextMode === modeRef.current) return;
+    safely(async () => {
+      await flushDraft();
+      modeRef.current = nextMode;
+      setMode(nextMode);
+      sessionStorage.setItem(key + ':mode', nextMode);
+      selected.current = null;
+      setDetail(null);
+      setThreads([]);
+      setChapterId('');
+      setQuestion('');
+      questionRef.current = '';
+      setNotice('');
+      if (nextMode === 'course' && !courseRef.current && courses.length) {
+        const first = String(courses[0].id);
+        courseRef.current = first;
+        setCourseId(first);
+        sessionStorage.setItem(key + ':course', first);
+      }
+    });
+  };
   const changeCourse = (course) =>
     safely(async () => {
       await flushDraft();
+      modeRef.current = 'course';
+      setMode('course');
+      sessionStorage.setItem(key + ':mode', 'course');
       courseRef.current = course;
       setCourseId(course);
       selected.current = null;
@@ -191,14 +241,15 @@ export default function AssistantDesk({
       await flushDraft();
       const data = await api('threads', {
         method: 'POST',
-        body: {
+        body: buildCreateThreadBody({
           id: crypto.randomUUID(),
-          courseId: Number(courseRef.current),
-          chapterId: scope ? Number(scope) : null,
-        },
+          mode: modeRef.current,
+          courseId: courseRef.current,
+          chapterId: modeRef.current === 'general' ? null : scope,
+        }),
       });
       selected.current = data.thread.id;
-      sessionStorage.setItem(key + ':selected:' + courseRef.current, data.thread.id);
+      sessionStorage.setItem(key + ':selected:' + scopeStorageKey(), data.thread.id);
       setDetail(null);
       apply(data);
       await list();
@@ -247,13 +298,45 @@ export default function AssistantDesk({
     };
   }, [token]);
   useEffect(() => {
-    if (!courseId) {
+    if (mode === 'course' && !courseId) {
+      setChapters([]);
+      setMaterials([]);
+      setThreads([]);
+      setDetail(null);
       setLoading(false);
       return;
     }
     const current = ++epoch.current;
     setLoading(true);
     (async () => {
+      if (mode === 'general') {
+        setChapters([]);
+        setMaterials([]);
+        setChapterId('');
+        const items = await list('general', '', 1);
+        if (current !== epoch.current) return;
+        const saved = sessionStorage.getItem(key + ':selected:' + GENERAL_SCOPE_KEY);
+        let restored;
+        if (saved)
+          try {
+            const data = await api('threads/' + saved);
+            if (data.thread.course_id == null) restored = data;
+          } catch {}
+        const item = items[0];
+        if (restored || item) {
+          const data = restored || (await api('threads/' + item.id));
+          if (current !== epoch.current) return;
+          selected.current = data.thread.id;
+          apply(data);
+        } else {
+          selected.current = null;
+          setDetail(null);
+          const draft = sessionStorage.getItem(key + ':new-draft:' + GENERAL_SCOPE_KEY) || '';
+          setQuestion(draft);
+          questionRef.current = draft;
+        }
+        return;
+      }
       const scope = await api('scope?courseId=' + courseId);
       if (current !== epoch.current) return;
       setChapters(scope.chapters);
@@ -282,7 +365,7 @@ export default function AssistantDesk({
           if (current === epoch.current) setError('旧对话仍保留在本机，迁移未完成：' + e.message);
         }
       }
-      const items = await list(courseId);
+      const items = await list('course', courseId, 1);
       if (current !== epoch.current) return;
       const targetChapter = sessionStorage.getItem(key + ':target-chapter:' + courseId);
       if (targetChapter !== null) {
@@ -336,7 +419,7 @@ export default function AssistantDesk({
     return () => {
       epoch.current++;
     };
-  }, [courseId, token]);
+  }, [mode, courseId, token]);
   const running = detail?.messages.find((m) => m.status === 'running');
   const practiceRunning = detail?.practiceDrafts.some((d) => d.status === 'running');
   useEffect(() => {
@@ -361,7 +444,7 @@ export default function AssistantDesk({
   useEffect(() => {
     const focus = () => {
       refresh().catch(() => {});
-      if (courseRef.current) list().catch(() => {});
+      if (modeRef.current === 'general' || courseRef.current) list().catch(() => {});
     };
     window.addEventListener('focus', focus);
     return () => window.removeEventListener('focus', focus);
@@ -376,11 +459,12 @@ export default function AssistantDesk({
       if (!threadId) {
         const data = await api('threads', {
           method: 'POST',
-          body: {
+          body: buildCreateThreadBody({
             id: crypto.randomUUID(),
-            courseId: Number(courseRef.current),
-            chapterId: chapterId ? Number(chapterId) : null,
-          },
+            mode: modeRef.current,
+            courseId: courseRef.current,
+            chapterId: modeRef.current === 'general' ? null : chapterId,
+          }),
         });
         threadId = data.thread.id;
         selected.current = threadId;
@@ -392,7 +476,7 @@ export default function AssistantDesk({
         });
         localStorage.setItem(draftKey(threadId), text);
         apply(data);
-        sessionStorage.setItem(key + ':selected:' + courseRef.current, threadId);
+        sessionStorage.setItem(key + ':selected:' + scopeStorageKey(), threadId);
       }
       const signature = threadId + ':' + (retryOf || text);
       let intent;
@@ -410,7 +494,7 @@ export default function AssistantDesk({
         },
       });
       sessionStorage.removeItem(key + ':send-intent');
-      sessionStorage.removeItem(key + ':new-draft:' + courseRef.current);
+      sessionStorage.removeItem(key + ':new-draft:' + scopeStorageKey());
       if (!retryOf) {
         setQuestion('');
         questionRef.current = '';
@@ -523,6 +607,8 @@ export default function AssistantDesk({
       <AssistantWorkspace
         token={token}
         user={user}
+        mode={mode}
+        onMode={changeMode}
         courses={courses}
         courseId={courseId}
         onCourse={changeCourse}
@@ -531,12 +617,12 @@ export default function AssistantDesk({
         onChapter={changeScope}
         threads={threads}
         activeThread={detail?.thread}
-        onNew={() => newThread(chapterId)}
+        onNew={() => newThread(mode === 'general' ? null : chapterId)}
         onThread={(id) => safely(() => chooseThread(id))}
         onRename={rename}
         onDelete={remove}
         hasMore={hasMore}
-        onMore={() => safely(() => list(courseId, page + 1))}
+        onMore={() => safely(() => list(mode, courseId, page + 1))}
         question={question}
         onQuestion={edit}
         model={model}
@@ -560,7 +646,7 @@ export default function AssistantDesk({
         onCourses={onCourses}
         onOpenNotes={onOpenNotes}
         chapterSourceSummary={
-          chapterId
+          mode === 'course' && chapterId
             ? formatChapterSourceSummary(
                 chapters.find((item) => String(item.id) === String(chapterId)),
                 materials,
@@ -568,7 +654,9 @@ export default function AssistantDesk({
             : ''
         }
         onEditChapterSources={
-          chapterId && materials.length ? () => setSourcePickerOpen(true) : undefined
+          mode === 'course' && chapterId && materials.length
+            ? () => setSourcePickerOpen(true)
+            : undefined
         }
         Answer={Answer}
       />

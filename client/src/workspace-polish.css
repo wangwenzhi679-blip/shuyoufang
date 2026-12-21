@@ -382,6 +382,97 @@ html[data-user-theme='dark'] .scholar-source-picker-btn {
   color: #d6d2c7;
 }
 
+/* 6.5 AI 学习助手双模式切换（课程资料 / 通用研习） */
+.scholar-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border: 1px solid var(--line, #dfd8c6);
+  border-radius: 6px;
+  background: rgba(235, 229, 213, 0.55);
+}
+
+.scholar-mode-switch button {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-soft, #565a50);
+  font-size: 13px;
+  line-height: 1.4;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.scholar-mode-switch button.is-active {
+  background: var(--surface, #fdfbf7);
+  color: var(--ink, #1d1b18);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(38, 33, 24, 0.08);
+}
+
+.scholar-general-card {
+  padding: 12px 13px;
+  border: 1px solid var(--line, #dfd8c6);
+  border-radius: 6px;
+  background: rgba(83, 100, 82, 0.06);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-soft, #565a50);
+}
+
+.scholar-general-card strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13.5px;
+  color: var(--ink, #1d1b18);
+}
+
+.scholar-general-card p {
+  margin: 0;
+}
+
+.scholar-general-card .text-button {
+  margin-top: 8px;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+.scholar-no-course-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+html[data-user-theme='dark'] .scholar-mode-switch {
+  border-color: rgba(236, 232, 222, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html[data-user-theme='dark'] .scholar-mode-switch button {
+  color: #bfb9ab;
+}
+
+html[data-user-theme='dark'] .scholar-mode-switch button.is-active {
+  background: rgba(236, 232, 222, 0.14);
+  color: #f3eee2;
+}
+
+html[data-user-theme='dark'] .scholar-general-card {
+  border-color: rgba(154, 181, 152, 0.28);
+  background: rgba(130, 160, 128, 0.11);
+  color: #cfc8b9;
+}
+
+html[data-user-theme='dark'] .scholar-general-card strong {
+  color: #f2ede2;
+}
+
 /* 7. 全站轻量微雕：切页轻浮、半透宣纸顶栏、书架微抬、PDF 纸页投影、书斋选色与细滚动条 */
 @keyframes workspace-page-float {
   from {

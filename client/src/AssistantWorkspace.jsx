@@ -161,6 +161,7 @@ function AnswerTools({
   courses,
   courseId,
   chapterId,
+  isGeneral,
   onSource,
   onCopy,
   onRetry,
@@ -222,27 +223,31 @@ function AnswerTools({
         </button>
         {message.status === 'completed' && (
           <>
-            <NoteExcerpt
-              icon={<ScholarIcon kind="note" />}
-              token={token}
-              courses={courses}
-              courseId={courseId}
-              chapterId={chapterId || undefined}
-              onView={onOpenNotes}
-              source="AI 回答"
-              content={message.content}
-            />
-            <button
-              type="button"
-              className="scholar-text-action scholar-practice-action"
-              disabled={working || !hasChapters}
-              title={!hasChapters ? '请先为课程添加章节' : undefined}
-              onClick={() => onPractice(message)}
-            >
-              <ScholarIcon kind="file" />
-              生成练习
-              <ScholarIcon kind="link" />
-            </button>
+            {(!isGeneral || courses.length > 0) && (
+              <NoteExcerpt
+                icon={<ScholarIcon kind="note" />}
+                token={token}
+                courses={courses}
+                courseId={isGeneral ? String(courses[0]?.id || '') : courseId}
+                chapterId={isGeneral ? undefined : chapterId || undefined}
+                onView={onOpenNotes}
+                source="AI 回答"
+                content={message.content}
+              />
+            )}
+            {!isGeneral && (
+              <button
+                type="button"
+                className="scholar-text-action scholar-practice-action"
+                disabled={working || !hasChapters}
+                title={!hasChapters ? '请先为课程添加章节' : undefined}
+                onClick={() => onPractice(message)}
+              >
+                <ScholarIcon kind="file" />
+                生成练习
+                <ScholarIcon kind="link" />
+              </button>
+            )}
           </>
         )}
       </div>
@@ -253,6 +258,8 @@ function AnswerTools({
 export default function AssistantWorkspace({
   token,
   user,
+  mode = 'course',
+  onMode,
   courses,
   courseId,
   onCourse,
@@ -325,11 +332,32 @@ export default function AssistantWorkspace({
     follow.current = true;
     onAsk(event);
   };
-  const scopeAvailable = activeThread?.scope_available !== false;
-  const scopeTitle = chapterId
-    ? chapters.find((chapter) => String(chapter.id) === chapterId)?.title ||
-      activeThread?.chapter_title
-    : '整门课程';
+  const isGeneral = mode === 'general';
+  const generalOpeningPrompts = [
+    {
+      label: '通俗解释一个核心概念',
+      draft: '请用直观的几何或生活例子，通俗解释一下拉格朗日中值定理的本质。',
+      icon: 'book',
+    },
+    {
+      label: '跨学科理清知识联系',
+      draft: '请帮我梳理高中物理力学公式与微积分中导数、积分之间的内在联系。',
+      icon: 'file',
+    },
+    {
+      label: '规划高效错题复盘法',
+      draft: '理科刷题后如何高效归因错题，并结合间隔复习提高掌握率？',
+      icon: 'note',
+    },
+  ];
+  const scopeAvailable = isGeneral ? true : activeThread?.scope_available !== false;
+  const scopeTitle = isGeneral
+    ? '不限课本 · 广度问答'
+    : chapterId
+      ? chapters.find((chapter) => String(chapter.id) === chapterId)?.title ||
+        activeThread?.chapter_title
+      : '整门课程';
+  const canSend = isGeneral || courses.length > 0;
   const dateTime = (message) =>
     !activeThread?.import_key && message.created_at ? (
       <time dateTime={message.created_at}>
@@ -351,61 +379,106 @@ export default function AssistantWorkspace({
           研习
         </span>
       </header>
-      {!courses.length ? (
+      {!isGeneral && !courses.length ? (
         <div className="scholar-no-course">
           <ScholarIcon kind="book" />
           <h2>展卷，开启一段研习</h2>
-          <p>将课本与讲义收进书架，从课程里的一个问题开始。</p>
-          <button type="button" onClick={onCourses}>
-            前往我的课程 ↗
-          </button>
+          <p>将课本与讲义收进书架，即可按课程与章节精准问答；也可以先用通用模式自由提问。</p>
+          <div className="scholar-no-course-actions">
+            {onMode && (
+              <button type="button" onClick={() => onMode('general')}>
+                进入通用研习模式
+              </button>
+            )}
+            <button type="button" className="outline-button" onClick={onCourses}>
+              前往我的课程 ↗
+            </button>
+          </div>
         </div>
       ) : (
         <div className="scholar-workbench">
           <aside className="scholar-context" aria-label="研习档案">
             <div className="scholar-course-block">
               <h2>
-                研习档案 <span>学习范围</span>
+                研习档案 <span>{isGeneral ? '通用广度' : '学习范围'}</span>
               </h2>
-              <div className="scholar-selected-course">
-                <CourseCover token={token} courseId={courseId} title={activeCourse?.title} />
-                <div>
-                  <select
-                    value={courseId}
-                    aria-label="选择提问课程"
+              {onMode && (
+                <div className="scholar-mode-switch" role="tablist" aria-label="助手问答模式">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!isGeneral}
+                    className={!isGeneral ? 'is-active' : ''}
                     disabled={working}
-                    onChange={(event) => onCourse(event.target.value)}
+                    onClick={() => onMode('course')}
                   >
-                    {courses.map((course) => (
-                      <option value={course.id} key={course.id}>
-                        {course.title}
-                      </option>
-                    ))}
-                  </select>
-                  <span>{chapters.length} 个章节</span>
+                    课程资料
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isGeneral}
+                    className={isGeneral ? 'is-active' : ''}
+                    disabled={working}
+                    onClick={() => onMode('general')}
+                  >
+                    通用研习
+                  </button>
                 </div>
-              </div>
-              <label className="scholar-scope-label">
-                本次研习
-                <select
-                  aria-label="选择问答章节"
-                  value={chapterId}
-                  disabled={working || loading}
-                  onChange={(event) => onChapter(event.target.value)}
-                >
-                  <option value="">整门课程</option>
-                  {!scopeAvailable &&
-                    chapterId &&
-                    !chapters.some((chapter) => String(chapter.id) === chapterId) && (
-                      <option value={chapterId}>原章节已删除</option>
-                    )}
-                  {chapters.map((chapter) => (
-                    <option key={chapter.id} value={chapter.id}>
-                      {chapter.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              )}
+              {isGeneral ? (
+                <div className="scholar-general-card">
+                  <strong>广度研习 · 不限课本</strong>
+                  <p>无需绑定课程资料，支持跨学科概念解析、思路启发与学习方法探讨。</p>
+                  {!courses.length && (
+                    <button type="button" className="text-button" onClick={onCourses}>
+                      去创建课程书架 ↗
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="scholar-selected-course">
+                    <CourseCover token={token} courseId={courseId} title={activeCourse?.title} />
+                    <div>
+                      <select
+                        value={courseId}
+                        aria-label="选择提问课程"
+                        disabled={working}
+                        onChange={(event) => onCourse(event.target.value)}
+                      >
+                        {courses.map((course) => (
+                          <option value={course.id} key={course.id}>
+                            {course.title}
+                          </option>
+                        ))}
+                      </select>
+                      <span>{chapters.length} 个章节</span>
+                    </div>
+                  </div>
+                  <label className="scholar-scope-label">
+                    本次研习
+                    <select
+                      aria-label="选择问答章节"
+                      value={chapterId}
+                      disabled={working || loading}
+                      onChange={(event) => onChapter(event.target.value)}
+                    >
+                      <option value="">整门课程</option>
+                      {!scopeAvailable &&
+                        chapterId &&
+                        !chapters.some((chapter) => String(chapter.id) === chapterId) && (
+                          <option value={chapterId}>原章节已删除</option>
+                        )}
+                      {chapters.map((chapter) => (
+                        <option key={chapter.id} value={chapter.id}>
+                          {chapter.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
             </div>
             <button
               type="button"
@@ -513,9 +586,11 @@ export default function AssistantWorkspace({
                 </div>
                 <p
                   className="scholar-chat-scope"
-                  title={[activeCourse?.title, scopeTitle].filter(Boolean).join(' · ')}
+                  title={[isGeneral ? '通用研习' : activeCourse?.title, scopeTitle]
+                    .filter(Boolean)
+                    .join(' · ')}
                 >
-                  <span>{activeCourse?.title}</span>
+                  <span>{isGeneral ? '通用研习' : activeCourse?.title}</span>
                   <i aria-hidden="true" />
                   <span>{scopeTitle}</span>
                 </p>
@@ -524,10 +599,16 @@ export default function AssistantWorkspace({
                 <span
                   className={`scholar-context-badge${asking ? ' is-reading' : ''}`}
                   role={asking ? 'status' : undefined}
-                  title={chapterSourceSummary || undefined}
+                  title={isGeneral ? '不限课本范围进行广度解答' : chapterSourceSummary || undefined}
                 >
                   <ScholarIcon kind="book" />
-                  {asking ? '正在研读' : chapterSourceSummary || '依据课程资料'}
+                  {asking
+                    ? isGeneral
+                      ? '正在思考'
+                      : '正在研读'
+                    : isGeneral
+                      ? '广度研习 · 不限课本'
+                      : chapterSourceSummary || '依据课程资料'}
                 </span>
                 {onEditChapterSources && (
                   <button
@@ -562,14 +643,22 @@ export default function AssistantWorkspace({
               ) : !messages.length ? (
                 <div className="scholar-greeting">
                   <ScholarIcon />
-                  <h3>一问一答，渐入其境</h3>
-                  <p>
-                    从一个概念、一处难点开始，
-                    <br />
-                    一起读懂《{activeCourse?.title}》。
-                  </p>
+                  <h3>{isGeneral ? '广博求索，触类旁通' : '一问一答，渐入其境'}</h3>
+                  {isGeneral ? (
+                    <p>
+                      不限课本与章节范围，
+                      <br />
+                      随时探讨概念原理、解题思路与学习方法。
+                    </p>
+                  ) : (
+                    <p>
+                      从一个概念、一处难点开始，
+                      <br />
+                      一起读懂《{activeCourse?.title}》。
+                    </p>
+                  )}
                   <div className="scholar-greeting-prompts">
-                    {openingPrompts.map((item) => (
+                    {(isGeneral ? generalOpeningPrompts : openingPrompts).map((item) => (
                       <button
                         key={item.label}
                         type="button"
@@ -611,7 +700,7 @@ export default function AssistantWorkspace({
                               <Answer content={message.content} />
                             ) : message.status === 'running' ? (
                               <div className="scholar-thinking" role="status">
-                                <span>正在研读课程资料</span>
+                                <span>{isGeneral ? '正在思考并组织解答' : '正在研读课程资料'}</span>
                                 <i />
                                 <i />
                                 <i />
@@ -635,6 +724,7 @@ export default function AssistantWorkspace({
                                   token,
                                   courses,
                                   courseId,
+                                  isGeneral,
                                   onSource,
                                   onCopy,
                                   onRetry,
@@ -735,14 +825,20 @@ export default function AssistantWorkspace({
                         submit(event);
                     }
                   }}
-                  placeholder="写下你的问题，一起理清思路…"
+                  placeholder={
+                    isGeneral
+                      ? '输入任意学科问题，不限课本广度解答…'
+                      : '写下你的问题，一起理清思路…'
+                  }
                 />
                 <div className="scholar-composer-footer">
                   <span className="scholar-composer-hint">
                     <ScholarIcon kind="file" />
                     {question.length > 900
                       ? `${question.length} / 1000`
-                      : '让每一次追问，都有据可循'}
+                      : isGeneral
+                        ? '不限课本范围，支持跨学科广度探讨'
+                        : '让每一次追问，都有据可循'}
                   </span>
                   <div className="scholar-model-send">
                     <select
