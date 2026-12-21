@@ -877,3 +877,280 @@ html[data-user-theme='dark'] .paper-dialog-resize-se::after {
     transition: none !important;
   }
 }
+
+/* 9. 学习首页极浅水墨薄染微调（保留原版清雅书斋气韵，只做克制的明度与气色润色） */
+
+/* 9.1 顶栏保持原版宋体与朱砂印线，仅消除点击后残留的生硬黑框 */
+.learning-layout.student-top-layout .sidebar.student-topbar nav button:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.learning-layout.student-top-layout .sidebar.student-topbar nav button:focus-visible {
+  outline: 1.5px solid rgba(77, 104, 83, 0.36) !important;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* 9.2 顶部公告栏补足与吸顶顶栏的呼吸间距，底色保持极淡宣纸米白 */
+.learning-layout.student-top-layout .workspace > .platform-announcements {
+  margin: 14px 0 10px !important;
+}
+
+.learning-layout.student-top-layout .workspace > .platform-announcements article {
+  background: #fdfbf6 !important;
+  border: 1px solid #ebe4d6 !important;
+  border-left: 3px solid rgba(168, 61, 48, 0.72) !important;
+  box-shadow: 0 2px 10px -4px rgba(42, 46, 35, 0.05) !important;
+}
+
+html[data-user-theme='dark']
+  .learning-layout.student-top-layout
+  .workspace
+  > .platform-announcements
+  article {
+  background: rgba(44, 43, 37, 0.92) !important;
+  border-color: rgba(236, 232, 222, 0.12) !important;
+  border-left-color: rgba(214, 126, 112, 0.78) !important;
+}
+
+/* 9.3 首页宣纸底色与卡片柔和明度差（不叠杂乱背景图） */
+.learning-layout.student-top-layout .workspace:has(.home-reference) {
+  background-color: #f5f2ea !important;
+}
+
+html[data-user-theme='dark'] .learning-layout.student-top-layout .workspace:has(.home-reference) {
+  background-color: #1c1d19 !important;
+}
+
+.student-top-layout
+  .home-reference
+  :is(.overview-card, .reference-today, .reference-more, .reference-history) {
+  background: #fffefb !important;
+  border: 1px solid #e7e2d5 !important;
+  box-shadow:
+    0 6px 22px -12px rgba(42, 46, 35, 0.08),
+    0 1px 3px rgba(42, 46, 35, 0.03) !important;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  :is(.overview-card, .reference-today, .reference-more, .reference-history) {
+  background: #252621 !important;
+  border-color: #383830 !important;
+  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* 9.4 继续学习三项指标：3%~5% 极浅宣纸薄染，白里微透气色 */
+.student-top-layout .home-reference .reference-course .reference-metrics {
+  gap: 10px !important;
+  border-top: 0 !important;
+  padding-top: 10px !important;
+}
+
+.student-top-layout .home-reference .reference-course .reference-metrics > button {
+  border-radius: 7px !important;
+  padding: 9px 12px !important;
+  border: 1px solid transparent !important;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.student-top-layout .home-reference .reference-course .reference-metrics > button:nth-child(1) {
+  background: #f4f7f4 !important;
+  border-color: #e4ece4 !important;
+}
+
+.student-top-layout .home-reference .reference-course .reference-metrics > button:nth-child(2) {
+  background: #f4f7f9 !important;
+  border-color: #e3ebf0 !important;
+}
+
+.student-top-layout .home-reference .reference-course .reference-metrics > button:nth-child(3) {
+  background: #faf7f0 !important;
+  border-color: #efe7d7 !important;
+}
+
+.student-top-layout .home-reference .reference-course .reference-metrics > button:hover {
+  border-color: #cfd9cf !important;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  .reference-course
+  .reference-metrics
+  > button:nth-child(1) {
+  background: rgba(138, 176, 144, 0.07) !important;
+  border-color: rgba(138, 176, 144, 0.16) !important;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  .reference-course
+  .reference-metrics
+  > button:nth-child(2) {
+  background: rgba(139, 176, 201, 0.07) !important;
+  border-color: rgba(139, 176, 201, 0.16) !important;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  .reference-course
+  .reference-metrics
+  > button:nth-child(3) {
+  background: rgba(218, 176, 119, 0.065) !important;
+  border-color: rgba(218, 176, 119, 0.16) !important;
+}
+
+/* 9.5 今日学习任务条：极淡底色与纤细左竖线，保持原有复选框对齐 */
+.student-top-layout .home-reference .reference-today .plan-task {
+  background: rgba(246, 243, 235, 0.52) !important;
+  border: 1px solid #ece7da !important;
+  border-left: 2px solid rgba(74, 99, 80, 0.45) !important;
+  border-radius: 6px !important;
+  margin-bottom: 8px;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.student-top-layout .home-reference .reference-today .plan-task:hover {
+  background: rgba(243, 239, 229, 0.78) !important;
+  border-color: #dfd8c7 !important;
+}
+
+html[data-user-theme='dark'] .student-top-layout .home-reference .reference-today .plan-task {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-color: rgba(236, 232, 222, 0.09) !important;
+  border-left-color: rgba(138, 176, 144, 0.48) !important;
+}
+
+/* 9.6 更多学习记录空态：极轻淡墨「书卷抽芽」水印（无厚重虚线框） */
+.student-top-layout .home-reference .reference-review-schedule .schedule-empty {
+  background: rgba(247, 244, 236, 0.55) !important;
+  border: 1px solid #eee9dc !important;
+  border-radius: 8px !important;
+  padding: 18px 16px !important;
+  margin: 6px 0 12px !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #7c7a71 !important;
+}
+
+.student-top-layout .home-reference .reference-review-schedule .schedule-empty::before {
+  content: '' !important;
+  display: block;
+  width: 92px;
+  height: 64px;
+  background: url('/assets/ink/review-book-sprout-v1.webp') center / contain no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.48;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  .reference-review-schedule
+  .schedule-empty {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border-color: rgba(236, 232, 222, 0.09) !important;
+  color: #a49e90 !important;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  .reference-review-schedule
+  .schedule-empty::before {
+  mix-blend-mode: normal;
+  filter: invert(0.84) hue-rotate(180deg) brightness(0.9);
+  opacity: 0.42;
+}
+
+/* 9.7 最近学习：极浅淡墨线稿缩略图（替代灰扑扑「暂无配图」） */
+.student-top-layout .home-reference .reference-activity .chapter-illustration.is-motif {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 8px;
+}
+
+.student-top-layout .home-reference .reference-activity .chapter-illustration.is-motif svg {
+  width: 46px;
+  height: 30px;
+}
+
+.student-top-layout .home-reference .reference-activity .chapter-illustration.is-motif small {
+  font-family: 'STKaiti', 'KaiTi', 'Songti SC', serif !important;
+  font-size: 10.5px !important;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  opacity: 0.82;
+}
+
+.student-top-layout .home-reference .reference-activity .chapter-illustration.is-motif.is-tone-0 {
+  background: #f2f6f2 !important;
+  border-color: #dfe8df !important;
+  color: #5b7460 !important;
+}
+
+.student-top-layout .home-reference .reference-activity .chapter-illustration.is-motif.is-tone-1 {
+  background: #f2f5f8 !important;
+  border-color: #dfe7ee !important;
+  color: #5b7282 !important;
+}
+
+.student-top-layout .home-reference .reference-activity .chapter-illustration.is-motif.is-tone-2 {
+  background: #f9f5ec !important;
+  border-color: #ece2cf !important;
+  color: #8c704a !important;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  .reference-activity
+  .chapter-illustration.is-motif.is-tone-0 {
+  background: rgba(138, 176, 144, 0.08) !important;
+  border-color: rgba(138, 176, 144, 0.2) !important;
+  color: #93b399 !important;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  .reference-activity
+  .chapter-illustration.is-motif.is-tone-1 {
+  background: rgba(139, 176, 201, 0.08) !important;
+  border-color: rgba(139, 176, 201, 0.2) !important;
+  color: #92b1c6 !important;
+}
+
+html[data-user-theme='dark']
+  .student-top-layout
+  .home-reference
+  .reference-activity
+  .chapter-illustration.is-motif.is-tone-2 {
+  background: rgba(218, 176, 119, 0.075) !important;
+  border-color: rgba(218, 176, 119, 0.2) !important;
+  color: #c9ab7e !important;
+}
+
+@media (max-width: 760px) {
+  .student-top-layout .home-reference .reference-course .reference-metrics {
+    gap: 8px !important;
+  }
+  .student-top-layout .home-reference .reference-course .reference-metrics > button {
+    padding: 8px 8px !important;
+  }
+}
